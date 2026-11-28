@@ -1,24 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../constants/app_colors.dart';
+import '../../../models/report_category.dart';
 import '../../../models/risk_score.dart';
 import '../../../models/visit_schedule.dart';
 import '../../../theme/app_theme.dart';
 
 String formatKategoriLaporan(String raw) {
-  final normalized = raw.trim().toLowerCase();
-  return switch (normalized) {
-    'air_masalah' => 'Masalah Air Bersih',
-    'air_sumur_keruh_berbau' => 'Air Sumur Keruh / Berbau',
-    'sanitasi_lingkungan' => 'Sanitasi Lingkungan',
-    'sarang_nyamuk_dbd' => 'Sarang Nyamuk / DBD',
-    'jamban_limbah_stbm' => 'Masalah Jamban & Limbah (STBM)',
-    'tumpukan_sampah' => 'Tumpukan Sampah',
-    _ =>
-      raw.trim().isEmpty || raw == '-'
-          ? 'Kategori belum tersedia'
-          : raw.trim().replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' '),
-  };
+  return ReportCategory.label(raw);
 }
 
 class VisitCardWidget extends StatelessWidget {
@@ -43,7 +32,7 @@ class VisitCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = _isPending(schedule.status);
     final normalizedStatus = schedule.status.toLowerCase();
-    final riskLabel = RiskScore.label(schedule.riskCategory);
+    final riskLabel = RiskScore.shortLabel(schedule.riskCategory);
     final historyRiskLabel = _historyRiskLabel(schedule.riskCategory);
     final hasRisk = riskLabel != 'Belum tersedia';
     final badgeColor = isHistory

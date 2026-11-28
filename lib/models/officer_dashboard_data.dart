@@ -11,6 +11,16 @@ class OfficerDashboardData {
   final List<VisitSchedule> schedules;
   final OfficerProfile profile;
 
+  OfficerDashboardData copyWith({
+    OfficerSummary? summary,
+    List<VisitSchedule>? schedules,
+    OfficerProfile? profile,
+  }) => OfficerDashboardData(
+    summary: summary ?? this.summary,
+    schedules: List.unmodifiable(schedules ?? this.schedules),
+    profile: profile ?? this.profile,
+  );
+
   factory OfficerDashboardData.fromJson(Map<String, dynamic> json) {
     final payload = _map(json['data']) ?? json;
     final summaryJson = _map(payload['summary']) ?? payload;
@@ -84,6 +94,18 @@ class OfficerSummary {
   final int? activeTasksCount;
   final int? completedCount;
 
+  OfficerSummary copyWith({
+    int? newReportsCount,
+    int? todayInspectionsCount,
+    int? activeTasksCount,
+    int? completedCount,
+  }) => OfficerSummary(
+    newReportsCount: newReportsCount ?? this.newReportsCount,
+    todayInspectionsCount: todayInspectionsCount ?? this.todayInspectionsCount,
+    activeTasksCount: activeTasksCount ?? this.activeTasksCount,
+    completedCount: completedCount ?? this.completedCount,
+  );
+
   factory OfficerSummary.fromJson(Map<String, dynamic> json) {
     return OfficerSummary(
       newReportsCount: _optionalInteger(
@@ -119,6 +141,20 @@ class OfficerProfile {
   final String serviceArea;
   final String healthCenter;
 
+  OfficerProfile copyWith({
+    String? name,
+    String? nip,
+    String? position,
+    String? serviceArea,
+    String? healthCenter,
+  }) => OfficerProfile(
+    name: name ?? this.name,
+    nip: nip ?? this.nip,
+    position: position ?? this.position,
+    serviceArea: serviceArea ?? this.serviceArea,
+    healthCenter: healthCenter ?? this.healthCenter,
+  );
+
   factory OfficerProfile.fromJson(Map<String, dynamic> json) {
     return OfficerProfile(
       name: _string(json['nama'] ?? json['name'] ?? json['nama_petugas']),
@@ -146,6 +182,20 @@ class StbmDesa {
   final double stbmAchievement;
   final int waterRiskCount;
   final String riskLabel;
+
+  StbmDesa copyWith({
+    String? name,
+    int? verifiedHouseholds,
+    double? stbmAchievement,
+    int? waterRiskCount,
+    String? riskLabel,
+  }) => StbmDesa(
+    name: name ?? this.name,
+    verifiedHouseholds: verifiedHouseholds ?? this.verifiedHouseholds,
+    stbmAchievement: stbmAchievement ?? this.stbmAchievement,
+    waterRiskCount: waterRiskCount ?? this.waterRiskCount,
+    riskLabel: riskLabel ?? this.riskLabel,
+  );
 
   factory StbmDesa.fromJson(Map<String, dynamic> json) {
     final waterRisk = json['risiko_air_count'] ?? json['water_risk_count'];

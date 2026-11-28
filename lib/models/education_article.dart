@@ -20,6 +20,33 @@ class EducationArticle {
   // Memanggil getter imageUrl yang diolah secara bersih
   String? get imageUrl => _resolveImageUrl(image, apiBaseUri);
 
+  EducationArticle copyWith({
+    int? id,
+    String? title,
+    String? category,
+    String? excerpt,
+    String? content,
+    String? image,
+    Uri? apiBaseUri,
+  }) => EducationArticle(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    category: category ?? this.category,
+    excerpt: excerpt ?? this.excerpt,
+    content: content ?? this.content,
+    image: image ?? this.image,
+    apiBaseUri: apiBaseUri ?? this.apiBaseUri,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'category': category,
+    'excerpt': excerpt,
+    'content': content,
+    'image': image,
+  };
+
   factory EducationArticle.fromJson(
     Map<String, dynamic> json, [
     Uri? apiBaseUri,
@@ -33,7 +60,7 @@ class EducationArticle {
       category: _stringValue(json['category']),
       excerpt: excerpt.isEmpty ? content : excerpt,
       content: content,
-      image: json['image'] ?? json['image_url'],
+      image: _nullableString(json['image'] ?? json['image_url']),
       apiBaseUri: apiBaseUri,
     );
   }
@@ -63,6 +90,9 @@ class EducationArticle {
   }
 
   static String _stringValue(Object? value) => value?.toString() ?? '';
+
+  static String? _nullableString(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
 
   static int _parseId(Object? value) {
     if (value is int) return value;

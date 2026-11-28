@@ -9,6 +9,7 @@ import '../../models/visit_schedule.dart';
 import '../../services/officer_api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/osm_tile_map.dart';
+import 'widgets/officer_detail_widgets.dart';
 
 class OfficerDetailView extends StatefulWidget {
   const OfficerDetailView({
@@ -294,39 +295,42 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
           children: [
             _sectionTitle('Ringkasan Kunjungan'),
             const SizedBox(height: 10),
-            _FormCard(
+            DetailFormCard(
               child: Column(
                 children: [
-                  _InfoRow(label: 'Nama Pelapor', value: schedule.reporterName),
-                  _InfoRow(
+                  DetailInfoRow(
+                    label: 'Nama Pelapor',
+                    value: schedule.reporterName,
+                  ),
+                  DetailInfoRow(
                     label: 'Kode Tiket',
                     value: schedule.ticketCode.isEmpty
                         ? '-'
                         : schedule.ticketCode,
                   ),
-                  _InfoRow(
+                  DetailInfoRow(
                     label: 'Tanggal Pemeriksaan',
                     value: schedule.inspectionDate?.trim().isNotEmpty == true
                         ? schedule.inspectionDate!
                         : schedule.visitDate,
                   ),
-                  _InfoRow(
+                  DetailInfoRow(
                     label: 'Lokasi',
                     value:
                         '${schedule.village}, RT ${schedule.rt}/RW ${schedule.rw}',
                   ),
-                  _InfoRow(
+                  DetailInfoRow(
                     label: 'Kategori Risiko',
                     value: RiskScore.label(schedule.riskCategory),
                   ),
-                  _InfoRow(
+                  DetailInfoRow(
                     label: 'Tindakan / Intervensi',
                     value: schedule.intervention?.trim().isNotEmpty == true
                         ? schedule.intervention!
                         : 'Belum tercatat',
                   ),
                   if (schedule.officerNote.trim().isNotEmpty)
-                    _InfoRow(
+                    DetailInfoRow(
                       label: 'Catatan Petugas',
                       value: schedule.officerNote,
                     ),
@@ -622,9 +626,9 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
             ],
           ),
           const SizedBox(height: 10),
-          _InfoRow(label: 'Jadwal', value: schedule.visitDate),
-          _InfoRow(label: 'Kategori', value: schedule.category),
-          _InfoRow(
+          DetailInfoRow(label: 'Jadwal', value: schedule.visitDate),
+          DetailInfoRow(label: 'Kategori', value: schedule.category),
+          DetailInfoRow(
             label: 'Pelapor',
             value: '${schedule.reporterName} • WA $phone',
             isLast: true,
@@ -661,19 +665,19 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
         children: [
           _buildMapPreview(schedule),
           const SizedBox(height: 14),
-          _LocationDetailRow(
+          LocationDetailRow(
             icon: Icons.location_on_outlined,
             label: 'Desa / Kelurahan & RT/RW',
             value: 'Desa $villageName • RT ${schedule.rt} / RW ${schedule.rw}',
           ),
           const SizedBox(height: 10),
-          _LocationDetailRow(
+          LocationDetailRow(
             icon: Icons.signpost_outlined,
             label: 'Patokan / Detail Alamat',
             value: detail,
           ),
           const SizedBox(height: 10),
-          _LocationDetailRow(
+          LocationDetailRow(
             icon: Icons.chat_bubble_outline_rounded,
             label: 'Keluhan Warga',
             value: schedule.description,
@@ -819,16 +823,16 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
       ),
       child: Column(
         children: [
-          _InfoRow(label: 'Nama Pelapor', value: schedule.reporterName),
-          _InfoRow(label: 'Kategori', value: schedule.category),
-          _InfoRow(label: 'Desa', value: schedule.village),
-          _InfoRow(label: 'Alamat', value: schedule.address),
-          _InfoRow(
+          DetailInfoRow(label: 'Nama Pelapor', value: schedule.reporterName),
+          DetailInfoRow(label: 'Kategori', value: schedule.category),
+          DetailInfoRow(label: 'Desa', value: schedule.village),
+          DetailInfoRow(label: 'Alamat', value: schedule.address),
+          DetailInfoRow(
             label: 'RT / RW',
             value: 'RT ${schedule.rt} / RW ${schedule.rw}',
           ),
-          _InfoRow(label: 'Tanggal Kunjungan', value: schedule.visitDate),
-          _InfoRow(
+          DetailInfoRow(label: 'Tanggal Kunjungan', value: schedule.visitDate),
+          DetailInfoRow(
             label: 'Keterangan',
             value: schedule.description,
             isLast: true,
@@ -839,11 +843,11 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
   }
 
   Widget _buildWaterSourceCard() {
-    return _FormCard(
+    return DetailFormCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _FieldLabel(text: 'Jenis Formulir IKL'),
+          const DetailFieldLabel(text: 'Jenis Formulir IKL'),
           const SizedBox(height: 8),
           if (_categoryIkl == 'sumur_gali' || _categoryIkl == 'sumur_bor')
             Wrap(
@@ -879,7 +883,7 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
               backgroundColor: AppColors.softBlue,
             ),
           const SizedBox(height: 12),
-          const _FieldLabel(text: 'Jenis Sarana Air (kompatibilitas API)'),
+          const DetailFieldLabel(text: 'Jenis Sarana Air (kompatibilitas API)'),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             key: const Key('officer_water_source_dropdown'),
@@ -901,7 +905,7 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
             },
           ),
           const SizedBox(height: 15),
-          const _FieldLabel(text: 'Jarak ke Sumber Pencemar'),
+          const DetailFieldLabel(text: 'Jarak ke Sumber Pencemar'),
           const SizedBox(height: 8),
           TextFormField(
             key: const Key('officer_pollutant_distance_field'),
@@ -927,11 +931,11 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
   }
 
   Widget _buildRiskIndicators() {
-    return _FormCard(
+    return DetailFormCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _FieldLabel(text: '7 Indikator Risiko — $_riskTitle'),
+          DetailFieldLabel(text: '7 Indikator Risiko — $_riskTitle'),
           const SizedBox(height: 4),
           const Text(
             'Jawab Ya jika kondisi berisiko ditemukan; setiap Ya bernilai 1 poin.',
@@ -1033,11 +1037,11 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
   }
 
   Widget _buildInterventionFields() {
-    return _FormCard(
+    return DetailFormCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _FieldLabel(text: 'Intervensi Fisik'),
+          const DetailFieldLabel(text: 'Intervensi Fisik'),
           const SizedBox(height: 8),
           Wrap(
             key: const Key('officer_intervention_choices'),
@@ -1067,7 +1071,7 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
                 .toList(growable: false),
           ),
           const SizedBox(height: 14),
-          const _FieldLabel(text: 'Catatan Intervensi'),
+          const DetailFieldLabel(text: 'Catatan Intervensi'),
           const SizedBox(height: 8),
           TextFormField(
             key: const Key('officer_intervention_note_field'),
@@ -1080,7 +1084,7 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
             ),
           ),
           const SizedBox(height: 14),
-          const _FieldLabel(text: 'Rekomendasi Sanitarian'),
+          const DetailFieldLabel(text: 'Rekomendasi Sanitarian'),
           const SizedBox(height: 8),
           TextFormField(
             key: const Key('officer_recommendation_field'),
@@ -1101,11 +1105,11 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
   }
 
   Widget _buildLegacyVisitFields() {
-    return _FormCard(
+    return DetailFormCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _FieldLabel(text: 'Tanggal Inspeksi'),
+          const DetailFieldLabel(text: 'Tanggal Inspeksi'),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.calendar_today_outlined),
@@ -1118,7 +1122,7 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           const SizedBox(height: 14),
-          const _FieldLabel(text: 'Foto Bukti Kunjungan (opsional)'),
+          const DetailFieldLabel(text: 'Foto Bukti Kunjungan (opsional)'),
           const SizedBox(height: 8),
           InkWell(
             key: const Key('officer_photo_picker'),
@@ -1169,7 +1173,7 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
               ),
             ),
           const SizedBox(height: 12),
-          const _FieldLabel(text: 'Catatan Kunjungan'),
+          const DetailFieldLabel(text: 'Catatan Kunjungan'),
           const SizedBox(height: 8),
           TextFormField(
             key: const Key('officer_note_field'),
@@ -1212,143 +1216,6 @@ class _OfficerDetailViewState extends State<OfficerDetailView> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _FormCard extends StatelessWidget {
-  const _FormCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
-}
-
-class _LocationDetailRow extends StatelessWidget {
-  const _LocationDetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 17, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.label,
-    required this.value,
-    this.isLast = false,
-  });
-
-  final String label;
-  final String value;
-  final bool isLast;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 104,
-                child: Text(
-                  label,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 11),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  value,
-                  style: const TextStyle(
-                    color: AppColors.ink,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (!isLast) const Divider(height: 1, color: AppColors.line),
-      ],
-    );
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: AppColors.ink,
-        fontWeight: FontWeight.w400,
-        fontSize: 12,
-      ),
     );
   }
 }

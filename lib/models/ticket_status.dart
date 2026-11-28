@@ -41,12 +41,52 @@ class TicketStatus {
   final String? recommendation;
   final String? rejectionReason;
 
+  TicketStatus copyWith({
+    String? code,
+    String? status,
+    String? category,
+    String? description,
+    String? reporterName,
+    String? village,
+    String? rt,
+    String? rw,
+    String? createdAt,
+    String? visitDate,
+    String? officer,
+    String? visitStatus,
+    String? intervention,
+    String? riskCategory,
+    int? riskScore,
+    String? inspectionDate,
+    String? recommendation,
+    String? rejectionReason,
+  }) => TicketStatus(
+    code: code ?? this.code,
+    status: status ?? this.status,
+    category: category ?? this.category,
+    description: description ?? this.description,
+    reporterName: reporterName ?? this.reporterName,
+    village: village ?? this.village,
+    rt: rt ?? this.rt,
+    rw: rw ?? this.rw,
+    createdAt: createdAt ?? this.createdAt,
+    visitDate: visitDate ?? this.visitDate,
+    officer: officer ?? this.officer,
+    visitStatus: visitStatus ?? this.visitStatus,
+    intervention: intervention ?? this.intervention,
+    riskCategory: riskCategory ?? this.riskCategory,
+    riskScore: riskScore ?? this.riskScore,
+    inspectionDate: inspectionDate ?? this.inspectionDate,
+    recommendation: recommendation ?? this.recommendation,
+    rejectionReason: rejectionReason ?? this.rejectionReason,
+  );
+
   bool get hasInspectionResult =>
       (riskCategory?.trim().isNotEmpty ?? false) ||
       riskScore != null ||
       inspectionDate != null;
 
-  String get riskLabel => RiskScore.label(riskCategory);
+  String get riskLabel => RiskScore.shortLabel(riskCategory);
 
   int? get currentStepIndex => switch (status.trim().toLowerCase()) {
     'dikirim' => 0,

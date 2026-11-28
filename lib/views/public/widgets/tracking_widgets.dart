@@ -1,0 +1,1308 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../constants/app_colors.dart';
+import '../../../models/ticket_status.dart';
+import '../../../theme/app_theme.dart';
+
+class OrderHistoryCard extends StatelessWidget {
+  const OrderHistoryCard({
+    super.key,
+    required this.ticket,
+    required this.onTap,
+  });
+
+  final TicketStatus ticket;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _statusPresentation(ticket.status);
+    final progress = ticket.isRejected
+        ? 'Laporan tidak dapat ditindaklanjuti'
+        : switch (ticket.currentStepIndex) {
+            0 => 'Laporan berhasil diterima sistem',
+            1 => 'Laporan sedang diverifikasi',
+            2 => 'Kunjungan petugas sedang dijadwalkan',
+            3 => 'Petugas sedang melakukan pemeriksaan',
+            4 => 'Pemeriksaan dan rekomendasi selesai',
+            _ => 'Status laporan diperbarui',
+          };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(17),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(17),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(17),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.receipt_long_outlined,
+                      color: AppColors.primary,
+                      size: 19,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        ticket.code,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: status.$2.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        status.$1,
+                        style: TextStyle(
+                          color: status.$2,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${_categoryLabel(ticket.category)} · ${ticket.village ?? '-'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_outlined,
+                      size: 13,
+                      color: AppColors.muted,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        ticket.createdAt ?? 'Tanggal laporan tidak tersedia',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: AppColors.muted),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                if (!ticket.isRejected)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      minHeight: 4,
+                      value: ((ticket.currentStepIndex ?? 0) + 1) / 5,
+                      backgroundColor: AppColors.line,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                if (ticket.isRejected) const SizedBox(height: 4),
+                const SizedBox(height: 7),
+                Text(
+                  progress,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class TicketDetails extends StatelessWidget {
+  const TicketDetails({super.key, required this.ticket});
+
+  final TicketStatus ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final stepIndex = ticket.currentStepIndex;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StatusHero(ticket: ticket),
+        if (!ticket.isRejected && ticket.isCompleted) ...[
+          const SizedBox(height: 14),
+          _RecommendationCard(ticket: ticket),
+        ],
+        if (!ticket.isRejected) ...[
+          const SizedBox(height: 14),
+          _ProgressCard(currentStepIndex: stepIndex ?? 0),
+        ],
+        if (ticket.isRejected) ...[
+          const SizedBox(height: 14),
+          _RejectedBanner(reason: ticket.rejectionReason),
+        ],
+        if (!ticket.isRejected && (stepIndex ?? -1) >= 2) ...[
+          const SizedBox(height: 14),
+          _ScheduleCard(ticket: ticket),
+        ],
+        if (!ticket.isRejected && !ticket.isCompleted) ...[
+          const SizedBox(height: 14),
+          _RecommendationCard(ticket: ticket),
+        ],
+        const SizedBox(height: 14),
+        _TimelineCard(ticket: ticket),
+        const SizedBox(height: 14),
+        _ReportSummaryCard(ticket: ticket),
+      ],
+    );
+  }
+}
+
+class _StatusHero extends StatelessWidget {
+  const _StatusHero({required this.ticket});
+
+  final TicketStatus ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final rejected = ticket.isRejected;
+    final step = ticket.currentStepIndex;
+    final presentation = _statusPresentation(ticket.status);
+    final title = rejected
+        ? 'Laporan Ditolak'
+        : switch (step) {
+            0 => 'Laporan Berhasil Dikirim',
+            1 => 'Laporan Sedang Diproses',
+            2 => 'Laporan Sedang Dijadwalkan',
+            3 => 'Petugas Sedang Menindaklanjuti',
+            4 => 'Penanganan Selesai',
+            _ => 'Status Laporan',
+          };
+    final description = rejected
+        ? (ticket.rejectionReason?.trim().isNotEmpty == true
+              ? ticket.rejectionReason!
+              : 'Laporan belum dapat ditindaklanjuti.')
+        : switch (step) {
+            0 => 'Laporan Anda sudah tercatat dan menunggu verifikasi.',
+            1 => 'Admin Puskesmas sedang memverifikasi laporan Anda.',
+            2 => 'Jadwal kunjungan petugas sedang disiapkan.',
+            3 =>
+              'Petugas sedang melakukan pemeriksaan dan tindakan penanganan.',
+            4 => 'Pemeriksaan selesai dan rekomendasi telah diterbitkan.',
+            _ => 'Status laporan Anda telah diperbarui.',
+          };
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: rejected
+              ? const [Color(0xFFC63832), Color(0xFF8F1D1D)]
+              : const [AppColors.primary, AppColors.primaryDark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  rejected ? 'STATUS LAPORAN' : 'PEMBARUAN LAPORAN',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.75),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    height: 1.18,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    presentation.$1,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              rejected ? Icons.cancel_outlined : _stepIcon(step),
+              color: Colors.white,
+              size: 33,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({required this.currentStepIndex});
+
+  final int currentStepIndex;
+
+  static const _steps = [
+    ('Dikirim', Icons.send_rounded),
+    ('Diproses', Icons.fact_check_outlined),
+    ('Dijadwalkan', Icons.calendar_month_outlined),
+    ('Ditindaklanjuti', Icons.health_and_safety_outlined),
+    ('Selesai', Icons.check_circle_outline),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionHeading(
+            title: 'Progres penanganan',
+            subtitle: 'Tahapan laporan dari awal hingga selesai',
+            icon: Icons.route_outlined,
+          ),
+          const SizedBox(height: 20),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            child: Row(
+              children: [
+                for (var index = 0; index < _steps.length; index++) ...[
+                  SizedBox(
+                    width: 68,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: index <= currentStepIndex
+                                ? AppColors.primary
+                                : const Color(0xFFE9ECEF),
+                            shape: BoxShape.circle,
+                            boxShadow: index == currentStepIndex
+                                ? [
+                                    BoxShadow(
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.24,
+                                      ),
+                                      blurRadius: 12,
+                                      spreadRadius: 2,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Icon(
+                            _steps[index].$2,
+                            color: index <= currentStepIndex
+                                ? Colors.white
+                                : AppColors.muted,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          _steps[index].$1,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: index <= currentStepIndex
+                                ? AppColors.ink
+                                : AppColors.muted,
+                            fontSize: 10,
+                            height: 1.2,
+                            fontWeight: index == currentStepIndex
+                                ? FontWeight.w400
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (index < _steps.length - 1)
+                    Container(
+                      width: 22,
+                      height: 3,
+                      margin: const EdgeInsets.only(bottom: 23),
+                      decoration: BoxDecoration(
+                        color: index < currentStepIndex
+                            ? AppColors.primary
+                            : const Color(0xFFE4E7E8),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleCard extends StatelessWidget {
+  const _ScheduleCard({required this.ticket});
+
+  final TicketStatus ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      color: const Color(0xFFF8FBF9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionHeading(
+            title: 'Petugas & jadwal kunjungan',
+            subtitle: 'Informasi tindak lanjut di lokasi',
+            icon: Icons.event_available_outlined,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 25,
+                backgroundColor: Color(0xFFE5F3EC),
+                child: Icon(
+                  Icons.health_and_safety_outlined,
+                  color: AppColors.green,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Petugas Puskesmas',
+                      style: TextStyle(color: AppColors.muted, fontSize: 11),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      ticket.officer?.trim().isNotEmpty == true
+                          ? ticket.officer!
+                          : 'Petugas',
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            ticket.code,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontFamily: AppTheme.headlineFontFamily,
+              fontWeight: FontWeight.w400,
+              height: 1.25,
+              letterSpacing: -0.16,
+            ),
+          ),
+          const SizedBox(height: 15),
+          const Divider(height: 1, color: AppColors.line),
+          const SizedBox(height: 13),
+          _InfoRow(
+            icon: Icons.calendar_month_outlined,
+            label: 'Jadwal kunjungan',
+            value: ticket.visitDate?.trim().isNotEmpty == true
+                ? ticket.visitDate!
+                : 'Belum diinformasikan',
+          ),
+          const SizedBox(height: 10),
+          _InfoRow(
+            icon: Icons.assignment_outlined,
+            label: 'Tindakan Petugas',
+            value: ticket.intervention?.trim().isNotEmpty == true
+                ? ticket.intervention!
+                : 'Pemeriksaan',
+          ),
+          if (ticket.visitStatus?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            _InfoRow(
+              icon: Icons.info_outline,
+              label: 'Status kunjungan',
+              value: ticket.visitStatus!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TimelineCard extends StatelessWidget {
+  const _TimelineCard({required this.ticket});
+
+  final TicketStatus ticket;
+
+  static const _titles = [
+    'Dikirim',
+    'Diproses',
+    'Dijadwalkan',
+    'Ditindaklanjuti',
+    'Selesai',
+  ];
+  static const _descriptions = [
+    'Laporan warga berhasil diterima oleh sistem.',
+    'Admin Puskesmas melakukan verifikasi laporan.',
+    'Jadwal kunjungan petugas ditetapkan.',
+    'Petugas sedang melakukan pemeriksaan dan tindakan penanganan di lokasi.',
+    'Pemeriksaan selesai dan rekomendasi diterbitkan.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final currentStep = ticket.currentStepIndex;
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionHeading(
+            title: 'Riwayat status',
+            subtitle: 'Catatan tahapan penanganan laporan',
+            icon: Icons.history,
+          ),
+          const SizedBox(height: 18),
+          for (var index = 0; index < _titles.length; index++)
+            _TimelineEntry(
+              title: _titles[index],
+              description: _descriptions[index],
+              timestamp: _timestampFor(ticket, index),
+              active: currentStep != null && index <= currentStep,
+              current: currentStep == index,
+              isLast: index == _titles.length - 1,
+            ),
+          if (ticket.isRejected)
+            _TimelineEntry(
+              title: 'Ditolak',
+              description: ticket.rejectionReason?.trim().isNotEmpty == true
+                  ? ticket.rejectionReason!
+                  : 'Laporan tidak dapat ditindaklanjuti.',
+              timestamp: 'Status terbaru',
+              active: true,
+              current: true,
+              isLast: true,
+              rejected: true,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimelineEntry extends StatelessWidget {
+  const _TimelineEntry({
+    required this.title,
+    required this.description,
+    required this.timestamp,
+    required this.active,
+    required this.current,
+    required this.isLast,
+    this.rejected = false,
+  });
+
+  final String title;
+  final String description;
+  final String timestamp;
+  final bool active;
+  final bool current;
+  final bool isLast;
+  final bool rejected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = rejected
+        ? const Color(0xFFB42318)
+        : active
+        ? AppColors.primary
+        : const Color(0xFFD8DCDE);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  width: current ? 13 : 10,
+                  height: current ? 13 : 10,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    boxShadow: current
+                        ? [
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.28),
+                              blurRadius: 9,
+                              spreadRadius: 3,
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: active ? AppColors.primary : AppColors.line,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            color: active || current
+                                ? AppColors.ink
+                                : AppColors.muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          timestamp,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportSummaryCard extends StatelessWidget {
+  const _ReportSummaryCard({required this.ticket});
+
+  final TicketStatus ticket;
+
+  Future<void> _copyCode(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: ticket.code));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kode tiket berhasil disalin.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Material(
+        color: Colors.transparent,
+        child: ExpansionTile(
+          key: ValueKey(ticket.isCompleted),
+          initiallyExpanded: !ticket.isCompleted,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          title: const _SectionHeading(
+            title: 'Rincian Laporan Awal',
+            subtitle: 'Informasi laporan yang Anda kirim',
+            icon: Icons.receipt_long_outlined,
+          ),
+          children: [
+            const SizedBox(height: 17),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8F9FA),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.confirmation_number_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      ticket.code,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w400,
+                        fontSize: 13,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _copyCode(context),
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('Salin'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _DetailRow(
+              label: 'Nama pelapor',
+              value: ticket.reporterName?.trim().isNotEmpty == true
+                  ? ticket.reporterName!
+                  : 'Warga',
+            ),
+            _DetailRow(
+              label: 'Lokasi',
+              value:
+                  '${ticket.village ?? '-'}, RT ${ticket.rt} / RW ${ticket.rw}',
+            ),
+            _DetailRow(
+              label: 'Kategori',
+              value: _categoryLabel(ticket.category),
+            ),
+            _DetailRow(
+              label: 'Deskripsi',
+              value: ticket.description.trim().isNotEmpty
+                  ? ticket.description
+                  : '-',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecommendationCard extends StatelessWidget {
+  const _RecommendationCard({required this.ticket});
+
+  final TicketStatus ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasResult = ticket.hasInspectionResult;
+    final color = hasResult
+        ? switch (ticket.riskLabel) {
+            'Aman' => AppColors.green,
+            'Sedang' => AppColors.orange,
+            'Tinggi' => const Color(0xFFE53935),
+            _ => AppColors.muted,
+          }
+        : AppColors.muted;
+    return _SectionCard(
+      color: color.withValues(alpha: 0.04),
+      borderColor: color.withValues(alpha: 0.25),
+      child: Column(
+        key: const Key('citizen_inspection_result'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionHeading(
+            title: 'Hasil Pemeriksaan Petugas',
+            subtitle: 'Hasil pemeriksaan pada laporan ini',
+            icon: Icons.health_and_safety_outlined,
+            iconColor: color,
+          ),
+          const SizedBox(height: 16),
+          if (!hasResult)
+            Text(
+              ticket.status.toLowerCase() == 'selesai'
+                  ? 'Hasil pemeriksaan belum tersedia. Tarik halaman untuk memperbarui.'
+                  : 'Menunggu hasil pemeriksaan petugas.',
+              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+            )
+          else ...[
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    ticket.riskLabel == 'Belum tersedia'
+                        ? ticket.riskLabel
+                        : 'Risiko ${ticket.riskLabel}',
+                    key: const Key('citizen_risk_label'),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                if (ticket.riskScore != null)
+                  Text(
+                    'Skor: ${ticket.riskScore} dari 5',
+                    key: const Key('citizen_risk_score'),
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _DetailRow(
+              label: 'Tanggal pemeriksaan',
+              value: ticket.inspectionDate ?? 'Belum dicantumkan',
+            ),
+            if (ticket.officer?.trim().isNotEmpty == true)
+              _DetailRow(label: 'Petugas', value: ticket.officer!),
+            if (ticket.intervention?.trim().isNotEmpty == true)
+              _DetailRow(
+                label: 'Tindakan Petugas',
+                value: ticket.intervention!,
+              ),
+            const Text(
+              'Rekomendasi Petugas',
+              style: TextStyle(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              ticket.recommendation?.trim().isNotEmpty == true
+                  ? ticket.recommendation!
+                  : 'Rekomendasi belum tersedia.',
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RejectedBanner extends StatelessWidget {
+  const _RejectedBanner({required this.reason});
+
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1F0),
+        border: Border.all(color: const Color(0xFFF4C7C4)),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline, color: Color(0xFFB42318)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Alasan penolakan',
+                  style: TextStyle(
+                    color: Color(0xFFB42318),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  reason?.trim().isNotEmpty == true
+                      ? reason!
+                      : 'Alasan belum disampaikan.',
+                  style: const TextStyle(
+                    color: Color(0xFF7A271A),
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.child,
+    this.color = Colors.white,
+    this.borderColor = AppColors.line,
+  });
+
+  final Widget child;
+  final Color color;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.iconColor = AppColors.primary,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: AppTheme.headlineFontFamily,
+                  color: AppColors.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: const TextStyle(color: AppColors.muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: AppColors.green),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 112,
+          child: Text(
+            label,
+            style: const TextStyle(color: AppColors.muted, fontSize: 11),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 104,
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.muted, fontSize: 11),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 12,
+                height: 1.35,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TrackingMessagePanel extends StatelessWidget {
+  const TrackingMessagePanel({
+    super.key,
+    required this.icon,
+    required this.message,
+    required this.color,
+    required this.onRetry,
+  });
+
+  final IconData icon;
+  final String message;
+  final Color color;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message, style: TextStyle(color: color)),
+                TextButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Coba Lagi'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: color,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class EmptyTrackingState extends StatelessWidget {
+  const EmptyTrackingState({
+    super.key,
+    this.hasHistory = false,
+    this.onOpenReport,
+  });
+
+  final bool hasHistory;
+  final VoidCallback? onOpenReport;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = hasHistory
+        ? 'Tidak ada laporan di kategori ini'
+        : 'Belum ada riwayat laporan';
+    const description =
+        'Laporan yang dikirim dari akun ini akan tampil di sini.';
+    return Column(
+      children: [
+        Container(
+          width: 76,
+          height: 76,
+          decoration: const BoxDecoration(
+            color: AppColors.softRed,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.location_searching_rounded,
+            color: AppColors.primary,
+            size: 36,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          style: TextStyle(
+            color: AppColors.ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          description,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.4),
+        ),
+        if (!hasHistory && onOpenReport != null) ...[
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: onOpenReport,
+            icon: const Icon(Icons.add_location_alt_outlined),
+            label: const Text('Lapor Sekarang'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class TrackingNetworkError extends StatelessWidget {
+  const TrackingNetworkError({super.key, required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Icon(Icons.cloud_off_outlined, color: AppColors.muted, size: 44),
+        const SizedBox(height: 12),
+        const Text(
+          'Gagal memuat data dari server. Periksa koneksi Wi-Fi Anda.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Coba Lagi'),
+        ),
+      ],
+    );
+  }
+}
+
+IconData _stepIcon(int? step) => switch (step) {
+  0 => Icons.send_rounded,
+  1 => Icons.fact_check_outlined,
+  2 => Icons.calendar_month_outlined,
+  3 => Icons.health_and_safety_outlined,
+  4 => Icons.check_circle_outline,
+  _ => Icons.track_changes_outlined,
+};
+
+(String, Color) _statusPresentation(String status) {
+  return switch (status.trim().toLowerCase()) {
+    'dikirim' => ('Dikirim', AppColors.primary),
+    'menunggu' || 'pending' => ('Menunggu', AppColors.amber),
+    'diproses' || 'proses' || 'dalam_proses' => ('Diproses', AppColors.primary),
+    'dijadwalkan' => ('Dijadwalkan', AppColors.primary),
+    'ditindaklanjuti' => ('Ditindaklanjuti', AppColors.primary),
+    'selesai' => ('Selesai', AppColors.green),
+    'ditolak' => ('Ditolak', const Color(0xFFB42318)),
+    _ => (status, AppColors.muted),
+  };
+}
+
+String _timestampFor(TicketStatus ticket, int step) {
+  return switch (step) {
+    0 => ticket.createdAt ?? 'Waktu pengiriman',
+    2 || 3 || 4 => ticket.visitDate ?? 'Belum tercatat',
+    _ =>
+      ticket.currentStepIndex != null && step <= ticket.currentStepIndex!
+          ? 'Sedang berlangsung'
+          : 'Menunggu',
+  };
+}
+
+String _categoryLabel(String category) {
+  return switch (category) {
+    'air_masalah' => 'Masalah air',
+    'sanitasi_lingkungan' => 'Sanitasi lingkungan',
+    _ => category,
+  };
+}

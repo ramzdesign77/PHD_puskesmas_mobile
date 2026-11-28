@@ -1,3 +1,5 @@
+import 'report_category.dart';
+
 /// Model data untuk satu jadwal kunjungan petugas ke lapangan.
 /// Field-field ini sesuai dengan struktur respons API Laravel.
 class VisitSchedule {
@@ -56,6 +58,32 @@ class VisitSchedule {
   final String reporterPhone;
 
   bool get hasCoordinates => latitude != null && longitude != null;
+
+  Map<String, dynamic> toJson() => {
+    'id_laporan': id,
+    'id_jadwal': scheduleId,
+    'nama_pelapor': reporterName,
+    'alamat': address,
+    'nama_desa': village,
+    'tanggal_kunjungan': visitDate,
+    'status_kunjungan': status,
+    'kategori_laporan': categoryCode ?? category,
+    'deskripsi': description,
+    'rt': rt,
+    'rw': rw,
+    'kode_tiket': ticketCode,
+    'catatan_petugas': officerNote,
+    'foto_bukti': photoUrl,
+    'is_inspection': isInspection,
+    'kategori_risiko': riskCategory,
+    'tanggal_inspeksi': inspectionDate,
+    'intervensi_fisik': intervention,
+    'alamat_detail': alamatDetail,
+    'latitude': latitude,
+    'longitude': longitude,
+    'maps_url': mapsUrl,
+    'no_telepon': reporterPhone,
+  };
 
   String get googleMapsNavigationUrl {
     if (hasCoordinates) {
@@ -331,32 +359,57 @@ class VisitSchedule {
   }
 
   /// Salin objek dengan nilai yang diperbarui (immutable update)
-  VisitSchedule copyWith({String? status, String? officerNote}) {
+  VisitSchedule copyWith({
+    int? id,
+    int? scheduleId,
+    String? reporterName,
+    String? address,
+    String? village,
+    String? visitDate,
+    String? status,
+    String? category,
+    String? categoryCode,
+    String? description,
+    String? rt,
+    String? rw,
+    String? ticketCode,
+    String? officerNote,
+    String? photoUrl,
+    bool? isInspection,
+    String? riskCategory,
+    String? inspectionDate,
+    String? intervention,
+    String? alamatDetail,
+    double? latitude,
+    double? longitude,
+    String? mapsUrl,
+    String? reporterPhone,
+  }) {
     return VisitSchedule(
-      id: id,
-      scheduleId: scheduleId,
-      reporterName: reporterName,
-      address: address,
-      village: village,
-      visitDate: visitDate,
+      id: id ?? this.id,
+      scheduleId: scheduleId ?? this.scheduleId,
+      reporterName: reporterName ?? this.reporterName,
+      address: address ?? this.address,
+      village: village ?? this.village,
+      visitDate: visitDate ?? this.visitDate,
       status: status ?? this.status,
-      category: category,
-      categoryCode: categoryCode,
-      description: description,
-      rt: rt,
-      rw: rw,
-      ticketCode: ticketCode,
+      category: category ?? this.category,
+      categoryCode: categoryCode ?? this.categoryCode,
+      description: description ?? this.description,
+      rt: rt ?? this.rt,
+      rw: rw ?? this.rw,
+      ticketCode: ticketCode ?? this.ticketCode,
       officerNote: officerNote ?? this.officerNote,
-      photoUrl: photoUrl,
-      isInspection: isInspection,
-      riskCategory: riskCategory,
-      inspectionDate: inspectionDate,
-      intervention: intervention,
-      alamatDetail: alamatDetail,
-      latitude: latitude,
-      longitude: longitude,
-      mapsUrl: mapsUrl,
-      reporterPhone: reporterPhone,
+      photoUrl: photoUrl ?? this.photoUrl,
+      isInspection: isInspection ?? this.isInspection,
+      riskCategory: riskCategory ?? this.riskCategory,
+      inspectionDate: inspectionDate ?? this.inspectionDate,
+      intervention: intervention ?? this.intervention,
+      alamatDetail: alamatDetail ?? this.alamatDetail,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      mapsUrl: mapsUrl ?? this.mapsUrl,
+      reporterPhone: reporterPhone ?? this.reporterPhone,
     );
   }
 }
@@ -381,18 +434,7 @@ Map<String, dynamic>? _map(Object? value) {
 }
 
 String _normalizeCategory(Object? value) {
-  final raw = value?.toString().trim() ?? '';
-  if (raw.isEmpty || raw == '-') return 'Masalah Sanitasi';
-  final normalized = raw.toLowerCase().replaceAll(' ', '_');
-  return switch (normalized) {
-    'air_masalah' => 'Masalah Air Bersih',
-    'air_sumur_keruh_berbau' => 'Air Sumur Keruh / Berbau',
-    'sanitasi_lingkungan' => 'Sanitasi Lingkungan',
-    'sarang_nyamuk_dbd' => 'Sarang Nyamuk / DBD',
-    'jamban_limbah_stbm' => 'Masalah Jamban & Limbah (STBM)',
-    'tumpukan_sampah' => 'Tumpukan Sampah',
-    _ => raw.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim(),
-  };
+  return ReportCategory.label(value?.toString(), fallback: 'Masalah Sanitasi');
 }
 
 /// Data dummy untuk preview UI sebelum API dihubungkan.

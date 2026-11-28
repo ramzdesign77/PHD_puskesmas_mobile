@@ -23,6 +23,46 @@ class UserModel {
   final String? username;
   final String? avatarUrl;
 
+  UserModel copyWith({
+    String? token,
+    List<String>? roles,
+    String? name,
+    String? email,
+    String? phone,
+    String? villageName,
+    String? rt,
+    String? rw,
+    String? username,
+    String? avatarUrl,
+  }) => UserModel(
+    token: token ?? this.token,
+    roles: List.unmodifiable(roles ?? this.roles),
+    name: name ?? this.name,
+    email: email ?? this.email,
+    phone: phone ?? this.phone,
+    villageName: villageName ?? this.villageName,
+    rt: rt ?? this.rt,
+    rw: rw ?? this.rw,
+    username: username ?? this.username,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+  );
+
+  factory UserModel.fromJson(Map<String, dynamic> json) =>
+      UserModel.fromLoginJson(json);
+
+  Map<String, dynamic> toJson() => {
+    'token': token,
+    'roles': roles,
+    'nama_lengkap': name,
+    'email': email,
+    'no_telepon': phone,
+    'nama_desa': villageName,
+    'rt': rt,
+    'rw': rw,
+    'username': username,
+    'foto_url': avatarUrl,
+  };
+
   factory UserModel.fromLoginJson(Map<String, dynamic> json) {
     final data = _asMap(json['data']) ?? json;
     final user =
@@ -128,11 +168,13 @@ class UserModel {
         .map(_roleName)
         .whereType<String>()
         .expand((role) => role.split(','))
-        .map((role) => switch (role.trim().toLowerCase()) {
-          'sanitarian' || 'staf_backup_kluster4' => 'petugas',
-          'kepala_puskesmas' => 'admin',
-          final normalized => normalized,
-        })
+        .map(
+          (role) => switch (role.trim().toLowerCase()) {
+            'sanitarian' || 'staf_backup_kluster4' => 'petugas',
+            'kepala_puskesmas' => 'admin',
+            final normalized => normalized,
+          },
+        )
         .where((role) => role.isNotEmpty)
         .toSet()
         .toList(growable: false);

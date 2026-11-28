@@ -7,9 +7,7 @@ abstract final class RiskScore {
     'p4_spal_tersumbat',
     'p5_air_keruh_berbau',
   ];
-  static const fields = [
-    'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7',
-  ];
+  static const fields = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 
   static const questions = [
     'Dinding sumur retak',
@@ -71,7 +69,9 @@ abstract final class RiskScore {
       categoryQuestions[category] ?? categoryQuestions['sumur_gali']!;
 
   static int totalDynamic(List<bool> answers) {
-    if (answers.length != 7) throw ArgumentError('Tujuh jawaban IKL harus tersedia.');
+    if (answers.length != 7) {
+      throw ArgumentError('Tujuh jawaban IKL harus tersedia.');
+    }
     return answers.where((answer) => answer).length;
   }
 
@@ -84,7 +84,7 @@ abstract final class RiskScore {
   }
 
   static int total(List<bool> answers) {
-    if (answers.length != fields.length) {
+    if (answers.length != legacyFields.length) {
       throw ArgumentError('Lima jawaban checklist IKL harus diisi.');
     }
     return answers.where((answer) => answer).length;
@@ -99,11 +99,21 @@ abstract final class RiskScore {
     return 'risiko_tinggi';
   }
 
-  static String label(String? category) => switch (category?.trim().toLowerCase().replaceAll(' ', '_')) {
-    'aman' => 'Risiko Rendah (Aman)',
-    'risiko_sedang' || 'sedang' => 'Risiko Sedang',
-    'risiko_tinggi' || 'tinggi' => 'Risiko Tinggi',
-    'risiko_amat_tinggi' || 'amat_tinggi' => 'Risiko Amat Tinggi',
-    _ => 'Belum tersedia',
-  };
+  static String label(String? category) =>
+      switch (category?.trim().toLowerCase().replaceAll(' ', '_')) {
+        'aman' => 'Risiko Rendah (Aman)',
+        'risiko_sedang' || 'sedang' => 'Risiko Sedang',
+        'risiko_tinggi' || 'tinggi' => 'Risiko Tinggi',
+        'risiko_amat_tinggi' || 'amat_tinggi' => 'Risiko Amat Tinggi',
+        _ => 'Belum tersedia',
+      };
+
+  static String shortLabel(String? category) =>
+      switch (category?.trim().toLowerCase().replaceAll(' ', '_')) {
+        'aman' => 'Aman',
+        'risiko_sedang' || 'sedang' => 'Sedang',
+        'risiko_tinggi' || 'tinggi' => 'Tinggi',
+        'risiko_amat_tinggi' || 'amat_tinggi' => 'Amat Tinggi',
+        _ => 'Belum tersedia',
+      };
 }
