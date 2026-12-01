@@ -182,7 +182,7 @@ class _AccountInfoViewState extends State<AccountInfoView> {
         20,
         MediaQuery.viewPaddingOf(context).top + 4,
         20,
-        18,
+        56,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

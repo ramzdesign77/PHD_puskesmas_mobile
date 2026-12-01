@@ -36,8 +36,8 @@ class _FakeReportApiService extends ApiService {
   @override
   Future<List<Village>> getVillages() async {
     return [
-      const Village(id: 1, name: 'Desa Sumbersari'),
-      const Village(id: 2, name: 'Desa Sukamaju'),
+      const Village(id: '1', name: 'Desa Sumbersari'),
+      const Village(id: '2', name: 'Desa Sukamaju'),
     ];
   }
 }
@@ -64,6 +64,15 @@ class _SavedAddressProfileService extends ProfileService {
   }) async {
     saveCalls++;
     return value;
+  }
+}
+
+class _UnavailableAddressProfileService extends ProfileService {
+  @override
+  Future<SavedAddress?> loadSavedAddress() async {
+    throw const ProfileException(
+      'Data alamat dari server belum lengkap. Periksa konfigurasi API profil.',
+    );
   }
 }
 
@@ -141,7 +150,7 @@ void main() {
 
     final profileService = _SavedAddressProfileService(
       const SavedAddress(
-        villageId: 2,
+        villageId: '2',
         villageName: 'Desa Sukamaju',
         rt: '03',
         rw: '02',
@@ -257,4 +266,37 @@ void main() {
     expect(find.text('Pilih desa'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'address warning appears once and manual village selection stays enabled',
+    (tester) async {
+      const warning =
+          'Data alamat dari server belum lengkap. Periksa konfigurasi API profil.';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReportView(
+            apiService: _AuthenticatedReportApiService(),
+            profileService: _UnavailableAddressProfileService(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(warning), findsOneWidget);
+      final villagePicker = find.byType(DropdownButtonFormField<Village>);
+      expect(villagePicker, findsOneWidget);
+      expect(
+        tester
+            .widget<DropdownButtonFormField<Village>>(villagePicker)
+            .onChanged,
+        isNotNull,
+      );
+      await tester.ensureVisible(villagePicker);
+      await tester.tap(villagePicker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desa Sumbersari').last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

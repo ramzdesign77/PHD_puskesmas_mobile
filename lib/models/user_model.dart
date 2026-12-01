@@ -6,6 +6,7 @@ class UserModel {
     this.email,
     this.phone,
     this.villageName,
+    this.villageId,
     this.rt,
     this.rw,
     this.username,
@@ -19,6 +20,7 @@ class UserModel {
   final String? email;
   final String? phone;
   final String? villageName;
+  final String? villageId;
   final String? rt;
   final String? rw;
   final String? username;
@@ -32,6 +34,7 @@ class UserModel {
     String? email,
     String? phone,
     String? villageName,
+    String? villageId,
     String? rt,
     String? rw,
     String? username,
@@ -43,6 +46,7 @@ class UserModel {
     email: email ?? this.email,
     phone: phone ?? this.phone,
     villageName: villageName ?? this.villageName,
+    villageId: villageId ?? this.villageId,
     rt: rt ?? this.rt,
     rw: rw ?? this.rw,
     username: username ?? this.username,
@@ -59,6 +63,7 @@ class UserModel {
     'email': email,
     'no_telepon': phone,
     'nama_desa': villageName,
+    'id_desa': villageId,
     'rt': rt,
     'rw': rw,
     'username': username,
@@ -125,6 +130,12 @@ class UserModel {
       ),
       villageName: _stringOrNull(
         user['nama_desa'] ?? user['desa'] ?? data['nama_desa'] ?? data['desa'],
+      ),
+      villageId: _idValue(
+        user['id_desa'] ??
+            user['desa_id'] ??
+            data['id_desa'] ??
+            data['desa_id'],
       ),
       rt: _stringOrNull(user['rt'] ?? data['rt']),
       rw: _stringOrNull(user['rw'] ?? data['rw']),
@@ -195,6 +206,12 @@ class UserModel {
   }
 
   static String? _stringOrNull(Object? value) => value is String ? value : null;
+
+  static String? _idValue(Object? value) {
+    if (value == null) return null;
+    final id = value.toString().trim();
+    return id.isEmpty ? null : id;
+  }
 
   static String? _accountId(Object? value) {
     if (value is String && value.trim().isNotEmpty) return value.trim();

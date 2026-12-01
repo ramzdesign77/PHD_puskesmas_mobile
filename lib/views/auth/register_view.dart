@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../constants/app_colors.dart';
 import '../../services/api_service.dart';
+import '../../models/village.dart';
 import '../../theme/app_theme.dart';
 import 'auth_components.dart';
 
@@ -139,6 +140,15 @@ class _RegisterViewState extends State<RegisterView> {
   bool _hasAttemptedSubmit = false;
   final Map<String, String> _serverErrors = {};
   late final ApiService _apiService = widget.apiService ?? ApiService();
+  late Future<List<Village>> _villages = _apiService.getVillages();
+  Village? _selectedVillage;
+
+  void _reloadVillages() {
+    setState(() {
+      _selectedVillage = null;
+      _villages = _apiService.getVillages();
+    });
+  }
 
   @override
   void dispose() {
@@ -303,6 +313,7 @@ class _RegisterViewState extends State<RegisterView> {
         email: _emailController.text.trim().toLowerCase(),
         phone: _normalizePhone(_phoneController.text),
         password: _passwordController.text,
+        villageId: _selectedVillage!.id,
       );
       if (!mounted) return;
       final token = result['token'] as String?;
@@ -480,6 +491,119 @@ class _RegisterViewState extends State<RegisterView> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.telephoneNumber],
+            ),
+            const SizedBox(height: 13),
+            const Text(
+              'Desa / Kelurahan',
+              style: TextStyle(color: AppColors.ink, fontSize: 12),
+            ),
+            const SizedBox(height: 6),
+            FutureBuilder<List<Village>>(
+              future: _villages,
+              builder: (context, snapshot) {
+                final villages = snapshot.data ?? const <Village>[];
+                final noVillageData =
+                    snapshot.connectionState == ConnectionState.done &&
+                    !snapshot.hasError &&
+                    villages.isEmpty;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<Village>(
+                      key: const Key('register_village_field'),
+                      initialValue: _selectedVillage,
+                      isExpanded: true,
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down,
+                        color: AppColors.muted,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: snapshot.hasError
+                            ? 'Daftar desa gagal dimuat'
+                            : snapshot.connectionState ==
+                                  ConnectionState.waiting
+                            ? 'Memuat daftar desa...'
+                            : 'Pilih desa',
+                        hintStyle: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 13,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.location_on_outlined,
+                          color: AppColors.muted,
+                          size: 20,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.fieldFill,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: AppColors.line),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: AppColors.line),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        errorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFB3261E),
+                          ),
+                        ),
+                      ),
+                      items: villages
+                          .map(
+                            (village) => DropdownMenuItem(
+                              value: village,
+                              child: Text(
+                                village.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: snapshot.hasError || villages.isEmpty
+                          ? null
+                          : (village) =>
+                                setState(() => _selectedVillage = village),
+                      validator: (village) => village == null
+                          ? (snapshot.hasError
+                                ? 'Daftar desa belum dapat dimuat.'
+                                : 'Desa wajib diisi.')
+                          : null,
+                    ),
+                    if (snapshot.hasError || noVillageData) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        snapshot.hasError
+                            ? 'Daftar desa gagal dimuat. Periksa koneksi internet.'
+                            : 'Daftar desa kosong. Muat ulang sebelum mendaftar.',
+                        style: const TextStyle(
+                          color: Color(0xFFB3261E),
+                          fontSize: 11,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _reloadVillages,
+                          child: const Text('Muat Ulang Desa'),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 13),
             AuthFormField(

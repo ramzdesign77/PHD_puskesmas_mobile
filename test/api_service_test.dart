@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:klinik_sanitasi_mobile/models/ticket_status.dart';
+import 'package:klinik_sanitasi_mobile/models/user_model.dart';
 import 'package:klinik_sanitasi_mobile/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +38,32 @@ void main() {
     );
   });
 
+  test('loads villages from the active public API route', () async {
+    late http.Request request;
+    final apiService = ApiService(
+      tokenStore: MemoryAuthTokenStore(),
+      client: MockClient((receivedRequest) async {
+        request = receivedRequest;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': [
+              {'id_desa': 'DSA-KEBONSARI', 'nama_desa': 'Kebonsari'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final villages = await apiService.getVillages();
+
+    expect(request.url.path, '/api/desa');
+    expect(villages.single.id, 'DSA-KEBONSARI');
+    expect(villages.single.name, 'Kebonsari');
+  });
+
   test(
     'requests authenticated citizen report pages with combined filters',
     () async {
@@ -56,7 +83,7 @@ void main() {
           jsonEncode({
             'data': [
               {
-                'kode_tiket': 'IKL-20261101-0001',
+                'kode_tiket': 'TIKET-CUSTOM-0123',
                 'status_laporan': 'diproses',
                 'kategori_laporan': 'air_masalah',
                 'deskripsi': 'Air keruh.',
@@ -84,7 +111,7 @@ void main() {
       expect(result.currentPage, 2);
       expect(result.lastPage, 4);
       expect(result.reports, hasLength(1));
-      expect(result.reports.single.code, 'IKL-20261101-0001');
+      expect(result.reports.single.code, 'TIKET-CUSTOM-0123');
       expect(result.reports.single.status, 'diproses');
       client.close();
     },
@@ -175,6 +202,17 @@ void main() {
     expect(preferences.getKeys(), {'theme_mode'});
   });
 
+  test('parses village IDs as either custom strings or integers', () {
+    UserModel parse(Object id) => UserModel.fromLoginJson({
+      'token': 'token',
+      'roles': ['warga'],
+      'user': {'id_desa': id},
+    });
+
+    expect(parse('DSA-KEBONSARI').villageId, 'DSA-KEBONSARI');
+    expect(parse(7).villageId, '7');
+  });
+
   test('registers with the phone field expected by the API', () async {
     final client = MockClient((request) async {
       expect(request.method, 'POST');
@@ -187,6 +225,7 @@ void main() {
         'password_confirmation': 'secret123',
         'no_telepon': '081234567890',
         'no_hp': '081234567890',
+        'id_desa': 'DSA-TEST',
       });
 
       return http.Response(
@@ -216,6 +255,7 @@ void main() {
       email: 'warga@example.test',
       password: 'secret123',
       phone: '081234567890',
+      villageId: 'DSA-TEST',
     );
 
     final preferences = await SharedPreferences.getInstance();

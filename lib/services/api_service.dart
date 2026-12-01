@@ -93,6 +93,7 @@ class ApiService {
     required String email,
     required String password,
     required String phone,
+    required String villageId,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
     final normalizedPhone = phone.replaceAll(RegExp(r'[\s()-]'), '');
@@ -104,6 +105,7 @@ class ApiService {
       'password_confirmation': password,
       'no_telepon': normalizedPhone,
       'no_hp': normalizedPhone,
+      'id_desa': villageId,
     };
     final response = await _post(
       _endpoint('auth/register'),
@@ -441,10 +443,19 @@ class ApiService {
       headers: {'Accept': 'application/json'},
     );
     final body = _decode(response);
-    final rows = body['data'] as List<dynamic>? ?? [];
+    final data = body['data'];
+    final payload = data is Map
+        ? data['data'] ?? data['desa']
+        : data ?? body['desa'];
+    final rows = payload is List ? payload : const <dynamic>[];
 
     return rows
-        .map((row) => Village.fromJson(row as Map<String, dynamic>))
+        .whereType<Map>()
+        .map((row) => Village.fromJson(Map<String, dynamic>.from(row)))
+        .where(
+          (village) =>
+              village.id.trim().isNotEmpty && village.name.trim().isNotEmpty,
+        )
         .toList();
   }
 

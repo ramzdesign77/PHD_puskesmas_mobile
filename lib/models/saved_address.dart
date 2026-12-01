@@ -7,7 +7,7 @@ class SavedAddress {
     this.villageName,
   });
 
-  final int villageId;
+  final String villageId;
   final String rt;
   final String rw;
   final String detail;
@@ -16,9 +16,7 @@ class SavedAddress {
   factory SavedAddress.fromJson(Map<String, dynamic> json) {
     final rawId = json['id_desa'];
     return SavedAddress(
-      villageId: rawId is int
-          ? rawId
-          : int.tryParse(rawId?.toString() ?? '') ?? 0,
+      villageId: (rawId ?? '').toString(),
       rt: json['rt']?.toString() ?? '',
       rw: json['rw']?.toString() ?? '',
       detail: json['alamat_detail']?.toString() ?? '',
@@ -27,7 +25,7 @@ class SavedAddress {
   }
 
   SavedAddress copyWith({
-    int? villageId,
+    String? villageId,
     String? rt,
     String? rw,
     String? detail,

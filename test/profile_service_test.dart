@@ -206,12 +206,37 @@ void main() {
     expect(request.method, 'GET');
     expect(request.url.path, '/api/v1/profile');
     expect(request.headers['authorization'], isNotEmpty);
-    expect(address?.villageId, 7);
+    expect(address?.villageId, '7');
     expect(address?.villageName, 'Desa Contoh');
     expect(address?.rt, '03');
     expect(address?.rw, '02');
     expect(address?.detail, 'Dekat balai desa');
   });
+
+  test(
+    'treats a new account with no address details as an empty address',
+    () async {
+      final service = profileService(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'data': {
+                'user': {
+                  'id_desa': 'DSA-KEBONSARI',
+                  'rt': null,
+                  'rw': null,
+                  'alamat_detail': null,
+                },
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      expect(await service.loadSavedAddress(), isNull);
+    },
+  );
 
   test('saves only the selected account address to the profile API', () async {
     late http.Request request;
@@ -236,7 +261,7 @@ void main() {
       }),
     );
     const address = SavedAddress(
-      villageId: 7,
+      villageId: '7',
       villageName: 'Desa Contoh',
       rt: '03',
       rw: '02',
@@ -261,7 +286,7 @@ void main() {
       'username': 'akun',
       'email': 'akun@example.com',
       'no_telepon': '081234567890',
-      'id_desa': 7,
+      'id_desa': '7',
       'rt': '03',
       'rw': '02',
       'alamat_detail': 'Dekat balai desa',
@@ -286,7 +311,7 @@ void main() {
       await expectLater(
         service.saveAddress(
           const SavedAddress(
-            villageId: 0,
+            villageId: '0',
             rt: '01',
             rw: '01',
             detail: 'Detail',
@@ -451,6 +476,7 @@ void main() {
       email: 'warga@example.com',
       phone: '081234567890',
       password: 'password',
+      villageId: 'DSA-TEST',
     );
     final profile = await profileService().load(fallbackName: 'Warga');
 
@@ -479,6 +505,7 @@ void main() {
         email: 'warga@example.com',
         phone: '081234567890',
         password: 'password',
+        villageId: 'DSA-TEST',
       );
       final profile = await profileService().load(fallbackName: 'Warga');
 
@@ -504,7 +531,7 @@ void main() {
           preferences.getKeys().where((key) => key.startsWith('auth_')),
           isEmpty,
         );
-        expect(preferences.getStringList('saved_citizen_tickets'), ['TIKET-1']);
+        expect(preferences.getStringList('saved_citizen_tickets'), isNull);
       },
     );
   }

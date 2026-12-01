@@ -250,6 +250,15 @@ void main() {
 
     expect(find.text('Alamat'), findsOneWidget);
     expect(find.byType(AppPageHeader), findsOneWidget);
+    final addressHeader = find.byKey(const Key('account_info_page_header'));
+    final subtitle = find.text('Atur alamat rumah untuk laporan lebih cepat');
+    expect(
+      tester.getRect(subtitle).bottom,
+      lessThan(
+        tester.getRect(addressHeader).top +
+            tester.getRect(addressHeader).height * 0.82,
+      ),
+    );
     expect(find.text('Alamat Saya'), findsOneWidget);
     expect(find.text('Nama lengkap'), findsNothing);
     expect(find.text('Nomor telepon'), findsNothing);
@@ -283,10 +292,8 @@ void main() {
   });
 }
 
-ProfileService _profileService({http.Client? client}) => ProfileService(
-  client: client,
-  tokenStore: _testTokenStore,
-);
+ProfileService _profileService({http.Client? client}) =>
+    ProfileService(client: client, tokenStore: _testTokenStore);
 
 Finder _field(String name) => find.byKey(Key('profile_${name}_field'));
 
@@ -343,7 +350,7 @@ Future<void> _openProfile(
 class _FakeAccountInfoApiService extends ApiService {
   @override
   Future<List<Village>> getVillages() async => [
-    const Village(id: 1, name: 'Desa Sumbersari'),
+    const Village(id: '1', name: 'Desa Sumbersari'),
   ];
 }
 
@@ -352,6 +359,10 @@ Future<void> _openEditor(WidgetTester tester) async {
   await tester.ensureVisible(editButton);
   await tester.tap(editButton);
   await tester.pumpAndSettle();
+  if (find.text('Foto profil').evaluate().isNotEmpty) {
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+  }
   expect(find.byType(EditProfileView), findsOneWidget);
 }
 

@@ -8,6 +8,23 @@ import 'package:klinik_sanitasi_mobile/services/api_service.dart';
 import 'package:klinik_sanitasi_mobile/theme/app_theme.dart';
 import 'package:klinik_sanitasi_mobile/views/auth/register_view.dart';
 
+http.Response _villagesResponse() => http.Response(
+  jsonEncode({
+    'data': [
+      {'id_desa': 'DSA-KEBONSARI', 'nama_desa': 'Kebonsari'},
+    ],
+  }),
+  200,
+  headers: {'content-type': 'application/json'},
+);
+
+Future<http.Response> _routeVillageRequest(
+  http.Request request,
+  Future<http.Response> Function(http.Request) next,
+) => request.method == 'GET' && request.url.path.endsWith('/desa')
+    ? Future.value(_villagesResponse())
+    : next(request);
+
 void main() {
   testWidgets('registration links show draft terms and privacy documents', (
     tester,
@@ -22,8 +39,10 @@ void main() {
         theme: AppTheme.light,
         home: RegisterView(
           apiService: ApiService(
-            client: MockClient((_) async {
-              fail('The legal document dialog must not call the API.');
+            client: MockClient((request) async {
+              return _routeVillageRequest(request, (_) async {
+                fail('The legal document dialog must not call the API.');
+              });
             }),
           ),
         ),
@@ -64,8 +83,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    final client = MockClient((_) async {
-      fail('Registration API should not be called for invalid fields.');
+    final client = MockClient((request) async {
+      return _routeVillageRequest(request, (_) async {
+        fail('Registration API should not be called for invalid fields.');
+      });
     });
     addTearDown(client.close);
 
@@ -114,8 +135,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    final client = MockClient((_) async {
-      fail('Registration API should not be called for an invalid phone.');
+    final client = MockClient((request) async {
+      return _routeVillageRequest(request, (_) async {
+        fail('Registration API should not be called for an invalid phone.');
+      });
     });
     addTearDown(client.close);
 
@@ -159,8 +182,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    final client = MockClient((_) async {
-      fail('Registration API should not be called for an invalid name.');
+    final client = MockClient((request) async {
+      return _routeVillageRequest(request, (_) async {
+        fail('Registration API should not be called for an invalid name.');
+      });
     });
     addTearDown(client.close);
 
@@ -197,6 +222,9 @@ void main() {
 
       late Map<String, dynamic> requestBody;
       final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.endsWith('/desa')) {
+          return _villagesResponse();
+        }
         requestBody = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
@@ -236,6 +264,13 @@ void main() {
       );
       await enter(const Key('register_password_field'), 'secret123');
       await enter(const Key('register_confirmation_field'), 'secret123');
+      await tester.ensureVisible(
+        find.byKey(const Key('register_village_field')),
+      );
+      await tester.tap(find.byKey(const Key('register_village_field')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Kebonsari').last);
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.ensureVisible(find.byType(Checkbox));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byType(Checkbox));
@@ -249,6 +284,7 @@ void main() {
       expect(requestBody['username'], 'warga.contoh_1');
       expect(requestBody['email'], 'warga@example.test');
       expect(requestBody['no_telepon'], '081234567890');
+      expect(requestBody['id_desa'], 'DSA-KEBONSARI');
       expect(find.text('Username sudah digunakan.'), findsOneWidget);
 
       await enter(const Key('register_username_field'), 'warga.contoh.2');
@@ -271,8 +307,12 @@ void main() {
         theme: AppTheme.light,
         home: RegisterView(
           apiService: ApiService(
-            client: MockClient((_) async {
-              fail('Registration API should not be called for invalid fields.');
+            client: MockClient((request) async {
+              return _routeVillageRequest(request, (_) async {
+                fail(
+                  'Registration API should not be called for invalid fields.',
+                );
+              });
             }),
           ),
         ),

@@ -328,6 +328,7 @@ class _FakeApiService extends ApiService {
     required String email,
     required String password,
     required String phone,
+    required String villageId,
   }) async {
     throw const ApiException('Autentikasi belum terhubung ke backend.');
   }

@@ -10,12 +10,7 @@ abstract final class AppConfig {
       return _configuredApiBaseUrl.trim();
     }
 
-    // 2. Mode Release (APK yang di-build untuk dibagikan) -> otomatis ke Server Hosting
-    if (kReleaseMode) {
-      return _productionApiBaseUrl;
-    }
-
-    // 3. Mode Debug (flutter run dari VS Code) -> otomatis ke Lokal
+    // Web debug can reach the developer machine through the browser host.
     if (kIsWeb) {
       final browserUri = Uri.base;
       final host = browserUri.host.isEmpty ? '127.0.0.1' : browserUri.host;
@@ -29,6 +24,7 @@ abstract final class AppConfig {
       ).toString();
     }
 
-    return 'http://127.0.0.1:8000/api';
+    // Mobile localhost points at the device, not the developer machine.
+    return _productionApiBaseUrl;
   }
 }

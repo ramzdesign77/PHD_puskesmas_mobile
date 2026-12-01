@@ -879,7 +879,9 @@ class _ReportViewState extends State<ReportView> {
                                 }),
                               ),
                               const SizedBox(height: 12),
-                            ] else if (_isLoggedIn && _sessionLoaded) ...[
+                            ] else if (_isLoggedIn &&
+                                _sessionLoaded &&
+                                _savedAddressError == null) ...[
                               Container(
                                 key: const Key('report_address_not_saved'),
                                 width: double.infinity,
@@ -894,7 +896,7 @@ class _ReportViewState extends State<ReportView> {
                                   ),
                                 ),
                                 child: Text(
-                                  _savedAddressError ?? 'Belum ada alamat tersimpan. Anda tetap bisa mengisi lokasi laporan di sini. Simpan alamat melalui Profil → Alamat.',
+                                  'Belum ada alamat tersimpan. Anda tetap bisa mengisi lokasi laporan di sini. Simpan alamat melalui Profil → Alamat.',
                                   style: const TextStyle(
                                     color: AppColors.ink,
                                     fontSize: 12,

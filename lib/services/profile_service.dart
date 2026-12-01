@@ -225,18 +225,29 @@ class ProfileService {
         nestedAddress['village_id'] ??
         village['id_desa'] ??
         village['id'];
-    final rt = nestedAddress['rt']?.toString();
-    final rw = nestedAddress['rw']?.toString();
+    final rt = nestedAddress['rt']?.toString().trim();
+    final rw = nestedAddress['rw']?.toString().trim();
     final detail =
         nestedAddress['alamat_detail'] ??
         nestedAddress['patokan_alamat'] ??
         nestedAddress['detail_alamat'];
     final villageName = village['nama_desa'] ?? nestedAddress['nama_desa'];
-    if (villageId == null && rt == null && rw == null && detail == null) {
+    final detailText = detail?.toString().trim();
+    final hasAddressDetails = [
+      rt,
+      rw,
+      detailText,
+    ].any((value) => value != null && value.isNotEmpty);
+    if (!hasAddressDetails) {
       return null;
     }
-    final parsedVillageId = int.tryParse(villageId?.toString() ?? '');
-    if (parsedVillageId == null || rt == null || rw == null) {
+    final parsedVillageId = villageId?.toString().trim();
+    if (parsedVillageId == null ||
+        parsedVillageId.isEmpty ||
+        rt == null ||
+        rt.isEmpty ||
+        rw == null ||
+        rw.isEmpty) {
       throw const ProfileException(
         'Data alamat dari server belum lengkap. Periksa konfigurasi API profil.',
       );
@@ -245,7 +256,7 @@ class ProfileService {
       villageId: parsedVillageId,
       rt: rt,
       rw: rw,
-      detail: detail?.toString() ?? '',
+      detail: detailText ?? '',
       villageName: villageName is String ? villageName : null,
     );
   }
