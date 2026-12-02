@@ -157,7 +157,14 @@ void main() {
 
 class _CampaignApiService extends ApiService {
   @override
-  Future<List<EducationArticle>> getArticles() async => [];
+  Future<EducationArticlePage> getArticlePage({int page = 1}) async => (
+    articles: <EducationArticle>[],
+    currentPage: page,
+    lastPage: page,
+    perPage: 10,
+    total: 0,
+    hasMore: false,
+  );
 }
 
 class _RecordingNavigatorObserver extends NavigatorObserver {

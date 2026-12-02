@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../constants/app_colors.dart';
@@ -75,6 +76,8 @@ class EducationArticleTile extends StatelessWidget {
                         fit: BoxFit.cover,
                         loadingBuilder: (_, child, loadingProgress) {
                           if (loadingProgress == null) return child;
+                          final expectedTotalBytes =
+                              loadingProgress.expectedTotalBytes;
                           return ColoredBox(
                             color: _paleBlue,
                             child: Center(
@@ -85,18 +88,27 @@ class EducationArticleTile extends StatelessWidget {
                                   strokeWidth: 2,
                                   color: _oceanBlue,
                                   value:
-                                      loadingProgress.expectedTotalBytes != null
-                                      ? loadingProgress.cumulativeBytesLoaded /
-                                            (loadingProgress
-                                                    .expectedTotalBytes ??
-                                                1)
-                                      : null,
+                                      expectedTotalBytes == null ||
+                                          expectedTotalBytes <= 0
+                                      ? null
+                                      : (loadingProgress.cumulativeBytesLoaded /
+                                                expectedTotalBytes)
+                                            .clamp(0, 1)
+                                            .toDouble(),
                                 ),
                               ),
                             ),
                           );
                         },
-                        errorBuilder: (_, _, _) => _imageFallback(),
+                        errorBuilder: (_, error, _) {
+                          if (kDebugMode) {
+                            debugPrint(
+                              'Education article image failed '
+                              '($imageUrl): $error',
+                            );
+                          }
+                          return _imageFallback();
+                        },
                       ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
@@ -220,165 +232,6 @@ class EducationArticleTile extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class EducationPagination extends StatelessWidget {
-  const EducationPagination({
-    super.key,
-    required this.currentPage,
-    required this.totalPages,
-    required this.onPageChanged,
-  });
-
-  final int currentPage;
-  final int totalPages;
-  final ValueChanged<int> onPageChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final visiblePageCount = totalPages < 3 ? totalPages : 3;
-    var firstVisiblePage = currentPage - 1;
-    if (firstVisiblePage < 0) firstVisiblePage = 0;
-    if (firstVisiblePage + visiblePageCount > totalPages) {
-      firstVisiblePage = totalPages - visiblePageCount;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 5,
-        children: [
-          _PaginationArrow(
-            controlKey: const Key('education_previous_page'),
-            icon: Icons.chevron_left_rounded,
-            tooltip: 'Halaman sebelumnya',
-            enabled: currentPage > 0,
-            onPressed: () => onPageChanged(currentPage - 1),
-          ),
-          if (firstVisiblePage > 0) const _PaginationEllipsis(),
-          for (
-            var page = firstVisiblePage;
-            page < firstVisiblePage + visiblePageCount;
-            page++
-          )
-            _PaginationPage(
-              page: page,
-              selected: page == currentPage,
-              onPressed: () => onPageChanged(page),
-            ),
-          if (firstVisiblePage + visiblePageCount < totalPages)
-            const _PaginationEllipsis(),
-          _PaginationArrow(
-            controlKey: const Key('education_next_page'),
-            icon: Icons.chevron_right_rounded,
-            tooltip: 'Halaman berikutnya',
-            enabled: currentPage < totalPages - 1,
-            onPressed: () => onPageChanged(currentPage + 1),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PaginationArrow extends StatelessWidget {
-  const _PaginationArrow({
-    required this.controlKey,
-    required this.icon,
-    required this.tooltip,
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  final Key controlKey;
-  final IconData icon;
-  final String tooltip;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      key: controlKey,
-      tooltip: tooltip,
-      onPressed: enabled ? onPressed : null,
-      constraints: const BoxConstraints.tightFor(width: 38, height: 40),
-      padding: EdgeInsets.zero,
-      style: IconButton.styleFrom(
-        backgroundColor: enabled ? const Color(0xFFF1F5F9) : Colors.transparent,
-        foregroundColor: enabled
-            ? const Color(0xFF64748B)
-            : const Color(0xFFCBD5E1),
-        disabledForegroundColor: const Color(0xFFCBD5E1),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-      ),
-      icon: Icon(icon, size: 22),
-    );
-  }
-}
-
-class _PaginationPage extends StatelessWidget {
-  const _PaginationPage({
-    required this.page,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final int page;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 38,
-      height: 40,
-      child: TextButton(
-        key: Key('education_page_$page'),
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          backgroundColor: selected
-              ? const Color(0xFF0284C7)
-              : const Color(0xFFF1F5F9),
-          foregroundColor: selected ? Colors.white : const Color(0xFF64748B),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-          ),
-        ),
-        child: Text(
-          '${page + 1}',
-          style: TextStyle(
-            fontFamily: AppTheme.headlineFontFamily,
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PaginationEllipsis extends StatelessWidget {
-  const _PaginationEllipsis();
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(
-      width: 16,
-      child: Text(
-        '…',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontFamily: _homeBodyFontFamily,
-          color: Color(0xFF64748B),
-          fontSize: 13,
         ),
       ),
     );

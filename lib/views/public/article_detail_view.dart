@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
@@ -95,8 +96,46 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
                         Image.network(
                           widget.article.imageUrl!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              const ColoredBox(color: AppColors.primary),
+                          loadingBuilder: (_, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            final expectedTotalBytes =
+                                loadingProgress.expectedTotalBytes;
+                            return ColoredBox(
+                              color: AppColors.softBlue,
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                  value:
+                                      expectedTotalBytes == null ||
+                                          expectedTotalBytes <= 0
+                                      ? null
+                                      : (loadingProgress.cumulativeBytesLoaded /
+                                                expectedTotalBytes)
+                                            .clamp(0, 1)
+                                            .toDouble(),
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, error, _) {
+                            if (kDebugMode) {
+                              debugPrint(
+                                'Education article image failed '
+                                '(${widget.article.imageUrl}): $error',
+                              );
+                            }
+                            return const ColoredBox(
+                              color: AppColors.softBlue,
+                              child: Center(
+                                child: Icon(
+                                  Icons.water_drop_outlined,
+                                  size: 42,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                         // Gradien gelap di bagian bawah gambar agar menyatu dengan konten
                         DecoratedBox(

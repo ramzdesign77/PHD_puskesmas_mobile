@@ -1,15 +1,19 @@
+import '../constants/app_config.dart';
+
 class EducationArticle {
-  const EducationArticle({
-    required this.id,
+  EducationArticle({
+    required Object? id,
     required this.title,
     required this.category,
     required this.excerpt,
     required this.content,
+    this.slug = '',
     this.image,
     this.apiBaseUri,
-  });
+  }) : id = id?.toString() ?? '';
 
-  final int id;
+  final String id;
+  final String slug;
   final String title;
   final String category;
   final String excerpt;
@@ -20,7 +24,8 @@ class EducationArticle {
   String? get imageUrl => _resolveImageUrl(image, apiBaseUri);
 
   EducationArticle copyWith({
-    int? id,
+    String? id,
+    String? slug,
     String? title,
     String? category,
     String? excerpt,
@@ -29,6 +34,7 @@ class EducationArticle {
     Uri? apiBaseUri,
   }) => EducationArticle(
     id: id ?? this.id,
+    slug: slug ?? this.slug,
     title: title ?? this.title,
     category: category ?? this.category,
     excerpt: excerpt ?? this.excerpt,
@@ -39,6 +45,7 @@ class EducationArticle {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    if (slug.isNotEmpty) 'slug': slug,
     'title': title,
     'category': category,
     'excerpt': excerpt,
@@ -54,12 +61,13 @@ class EducationArticle {
     final excerpt = _stringValue(json['excerpt']);
 
     return EducationArticle(
-      id: _parseId(json['id']),
+      id: _stringValue(json['id_edukasi'] ?? json['id'] ?? json['slug'] ?? ''),
+      slug: _stringValue(json['slug']),
       title: _stringValue(json['title']),
       category: _stringValue(json['category']),
       excerpt: excerpt.isEmpty ? content : excerpt,
       content: content,
-      image: _nullableString(json['image'] ?? json['image_url']),
+      image: _firstImage(json),
       apiBaseUri: apiBaseUri,
     );
   }
@@ -67,27 +75,71 @@ class EducationArticle {
   static String? _resolveImageUrl(String? rawImage, Uri? apiBaseUri) {
     if (rawImage == null || rawImage.trim().isEmpty) return null;
 
-    final value = rawImage.trim();
+    final value = rawImage.trim().replaceAll(r'\', '/');
     final parsed = Uri.tryParse(value);
+    final origin = _originFrom(apiBaseUri);
     if (parsed != null &&
         (parsed.scheme == 'http' || parsed.scheme == 'https')) {
-      if (apiBaseUri != null && _isLoopback(parsed.host)) {
-        return apiBaseUri
-            .replace(
-              path: parsed.path,
-              query: parsed.hasQuery ? parsed.query : null,
-              fragment: parsed.hasFragment ? parsed.fragment : null,
-            )
-            .toString();
+      if (_isLoopback(parsed.host) && origin != null) {
+        return _replaceOrigin(parsed, origin).toString();
       }
-      return parsed.toString();
+      return _withoutApiStoragePrefix(parsed).toString();
     }
 
-    if (apiBaseUri == null) return null;
-    final path = value.startsWith('/')
-        ? value
-        : '/storage/${value.startsWith('storage/') ? value.substring(8) : value}';
-    return apiBaseUri.replace(path: path).toString();
+    if (origin == null || parsed == null) return null;
+
+    final cleanPath = parsed.path
+        .replaceFirst(RegExp(r'^/+'), '')
+        .replaceFirst(RegExp(r'^(?:api/)+', caseSensitive: false), '')
+        .replaceFirst(RegExp(r'^(?:storage/)+', caseSensitive: false), '');
+    if (cleanPath.isEmpty) return null;
+
+    return origin
+        .replace(
+          path: '/storage/$cleanPath',
+          query: parsed.hasQuery ? parsed.query : null,
+          fragment: parsed.hasFragment ? parsed.fragment : null,
+        )
+        .toString();
+  }
+
+  static Uri? _originFrom(Uri? apiBaseUri) {
+    final base = apiBaseUri ?? Uri.tryParse(AppConfig.apiBaseUrl);
+    if (base == null || base.host.isEmpty) return null;
+    return base.replace(path: '', query: null, fragment: null);
+  }
+
+  static Uri _replaceOrigin(Uri uri, Uri origin) {
+    final normalizedPath = _normalizeStoragePath(uri.path);
+    return Uri(
+      scheme: origin.scheme,
+      userInfo: origin.userInfo,
+      host: origin.host,
+      port: origin.hasPort ? origin.port : null,
+      path: normalizedPath,
+      query: uri.hasQuery ? uri.query : null,
+      fragment: uri.hasFragment ? uri.fragment : null,
+    );
+  }
+
+  static Uri _withoutApiStoragePrefix(Uri uri) {
+    final path = uri.path.replaceFirst(
+      RegExp(r'^/api(?=/storage(?:/|$))', caseSensitive: false),
+      '',
+    );
+    return uri.replace(path: _normalizeStoragePath(path));
+  }
+
+  static String _normalizeStoragePath(String path) {
+    var normalized = path.replaceAll(r'\', '/');
+    normalized = normalized.replaceFirst(
+      RegExp(r'^/api(?=/storage(?:/|$))', caseSensitive: false),
+      '',
+    );
+    return normalized.replaceFirst(
+      RegExp(r'^(/storage)(?:/storage)+', caseSensitive: false),
+      r'$1',
+    );
   }
 
   static bool _isLoopback(String host) =>
@@ -95,12 +147,22 @@ class EducationArticle {
 
   static String _stringValue(Object? value) => value?.toString() ?? '';
 
-  static String? _nullableString(Object? value) =>
-      value is String && value.trim().isNotEmpty ? value.trim() : null;
+  static String? _nullableString(Object? value) {
+    final stringValue = value?.toString().trim();
+    return stringValue == null || stringValue.isEmpty ? null : stringValue;
+  }
 
-  static int _parseId(Object? value) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '') ?? 0;
+  static String? _firstImage(Map<String, dynamic> json) {
+    for (final key in [
+      'image_url',
+      'gambar_url',
+      'image',
+      'gambar',
+      'thumbnail',
+    ]) {
+      final image = _nullableString(json[key]);
+      if (image != null) return image;
+    }
+    return null;
   }
 }

@@ -36,15 +36,122 @@ class HomeView extends StatefulWidget {
 }
 
 class _HomeViewState extends State<HomeView> {
-  static const _articlesPerPage = 3;
+  static const _articleLoadThreshold = 160.0;
   final _articlesSectionKey = GlobalKey();
-  late Future<List<EducationArticle>> _articlesFuture;
-  int _currentArticlePage = 0;
+  final _educationScrollController = ScrollController();
+  final List<EducationArticle> _articles = [];
+  int _currentPage = 1;
+  bool _hasMoreArticles = true;
+  bool _isLoadingArticles = true;
+  bool _isLoadingMoreArticles = false;
+  Object? _articlesError;
+  int _articleRequestGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _articlesFuture = widget.apiService.getArticles();
+    _educationScrollController.addListener(_onEducationScroll);
+    _loadArticlePage(page: 1, reset: true);
+  }
+
+  @override
+  void dispose() {
+    _educationScrollController
+      ..removeListener(_onEducationScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshArticles() async {
+    final reload = _loadArticlePage(page: 1, reset: true);
+    if (_educationScrollController.hasClients) {
+      _educationScrollController.jumpTo(0);
+    }
+    await reload;
+  }
+
+  Future<void> _loadArticlePage({required int page, bool reset = false}) async {
+    if (!reset &&
+        (_isLoadingArticles || _isLoadingMoreArticles || !_hasMoreArticles)) {
+      return;
+    }
+
+    final requestGeneration = reset
+        ? ++_articleRequestGeneration
+        : _articleRequestGeneration;
+    setState(() {
+      if (reset) {
+        _currentPage = 1;
+        _hasMoreArticles = true;
+        _articles.clear();
+        _isLoadingArticles = true;
+        _isLoadingMoreArticles = false;
+      } else {
+        _isLoadingMoreArticles = true;
+      }
+      _articlesError = null;
+    });
+
+    try {
+      final result = await widget.apiService.getArticlePage(page: page);
+      if (!mounted || requestGeneration != _articleRequestGeneration) return;
+
+      setState(() {
+        final knownIds = reset
+            ? <String>{}
+            : _articles
+                  .map(
+                    (article) =>
+                        article.id.isNotEmpty ? article.id : article.slug,
+                  )
+                  .toSet();
+        final newArticles = result.articles
+            .where(
+              (article) => knownIds.add(
+                article.id.isNotEmpty ? article.id : article.slug,
+              ),
+            )
+            .toList();
+        if (reset) _articles.clear();
+        _articles.addAll(newArticles);
+        _currentPage = result.currentPage;
+        _hasMoreArticles = newArticles.isNotEmpty && result.hasMore;
+      });
+    } catch (error) {
+      if (!mounted || requestGeneration != _articleRequestGeneration) return;
+      setState(() => _articlesError = error);
+    } finally {
+      if (mounted && requestGeneration == _articleRequestGeneration) {
+        setState(() {
+          _isLoadingArticles = false;
+          _isLoadingMoreArticles = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _onEducationScroll();
+        });
+      }
+    }
+  }
+
+  void _onEducationScroll() {
+    if (!_educationScrollController.hasClients ||
+        _isLoadingArticles ||
+        _isLoadingMoreArticles ||
+        !_hasMoreArticles ||
+        _articlesError != null) {
+      return;
+    }
+    final position = _educationScrollController.position;
+    if (position.pixels >= position.maxScrollExtent - _articleLoadThreshold) {
+      _loadMoreArticles();
+    }
+  }
+
+  Future<void> _loadMoreArticles() async {
+    if (_isLoadingArticles || _isLoadingMoreArticles || !_hasMoreArticles) {
+      return;
+    }
+    await _loadArticlePage(page: _currentPage + 1);
   }
 
   @override
@@ -66,167 +173,139 @@ class _HomeViewState extends State<HomeView> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                padding: EdgeInsets.fromLTRB(
-                  isCompact ? 12 : 18,
-                  12,
-                  isCompact ? 12 : 18,
-                  120 + MediaQuery.viewPaddingOf(context).bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildHeaderAndGreeting(),
-                    const SizedBox(height: 18),
-                    _buildHighlights(),
-                    const SizedBox(height: 28),
-                    _buildSectionHeading(
-                      'Layanan',
-                      subtitle: 'Akses cepat untuk kebutuhan sanitasi Anda',
-                    ),
-                    const SizedBox(height: 12),
-                    _buildQuickActions(),
-                    const SizedBox(height: 22),
-                    const WaterCampaignCarousel(),
-                    const SizedBox(height: 18),
-                    const EducationalSloganCard(),
-                    const SizedBox(height: 28),
-                    Container(
-                      key: _articlesSectionKey,
-                      child: FutureBuilder<List<EducationArticle>>(
-                        future: _articlesFuture,
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 40),
-                              child: Center(child: WaterLoadingIndicator()),
-                            );
-                          }
-
-                          if (snapshot.hasError) {
-                            return EducationLoadError(
-                              message: 'Gagal memuat data: ${snapshot.error}',
-                              onRetry: () async {
-                                setState(() {
-                                  _currentArticlePage = 0;
-                                  _articlesFuture = widget.apiService
-                                      .getArticles();
-                                });
-                              },
-                            );
-                          }
-
-                          final articles = snapshot.data ?? [];
-                          if (articles.isEmpty) {
-                            return const EmptyEducationArticles();
-                          }
-
-                          final totalPages =
-                              (articles.length + _articlesPerPage - 1) ~/
-                              _articlesPerPage;
-                          final currentPage = _currentArticlePage
-                              .clamp(0, totalPages - 1)
-                              .toInt();
-                          final firstArticleIndex =
-                              currentPage * _articlesPerPage;
-                          final pageArticles = articles
-                              .skip(firstArticleIndex)
-                              .take(_articlesPerPage)
-                              .toList(growable: false);
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSectionHeading(
-                                'Artikel Edukasi',
-                                subtitle:
-                                    'Wawasan praktis untuk hidup lebih sehat',
-                              ),
-                              const SizedBox(height: 12),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
-                                switchInCurve: Curves.easeOut,
-                                switchOutCurve: Curves.easeIn,
-                                transitionBuilder: (child, animation) =>
-                                    FadeTransition(
-                                      opacity: animation,
-                                      child: child,
-                                    ),
-                                child: SizedBox(
-                                  key: Key(
-                                    'education_article_page_area_$currentPage',
-                                  ),
-                                  height: EducationArticleTile.cardHeight,
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(
-                                          parent: BouncingScrollPhysics(),
-                                        ),
-                                    child: Row(
-                                      children: [
-                                        for (final article in pageArticles)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: 12,
-                                            ),
-                                            child: EducationArticleTile(
-                                              imageUrl: article.imageUrl,
-                                              category: article.category,
-                                              title: article.title,
-                                              subtitle: article.excerpt,
-                                              onTap: () => Navigator.of(context)
-                                                  .push(
-                                                    MaterialPageRoute<void>(
-                                                      builder: (_) =>
-                                                          ArticleDetailView(
-                                                            article: article,
-                                                          ),
-                                                    ),
-                                                  ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (totalPages > 1) ...[
-                                const SizedBox(height: 4),
-                                EducationPagination(
-                                  currentPage: currentPage,
-                                  totalPages: totalPages,
-                                  onPageChanged: (page) => setState(
-                                    () => _currentArticlePage = page,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          );
-                        },
+              child: RefreshIndicator(
+                onRefresh: _refreshArticles,
+                color: _oceanBlue,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    isCompact ? 12 : 18,
+                    12,
+                    isCompact ? 12 : 18,
+                    120 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeaderAndGreeting(),
+                      const SizedBox(height: 18),
+                      _buildHighlights(),
+                      const SizedBox(height: 28),
+                      _buildSectionHeading(
+                        'Layanan',
+                        subtitle: 'Akses cepat untuk kebutuhan sanitasi Anda',
                       ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Center(
-                      child: Text(
-                        'Klinik Sanitasi - Puskesmas Sumbersari',
-                        style: TextStyle(
-                          fontFamily: _homeBodyFontFamily,
-                          color: AppColors.muted,
-                          fontSize: 11,
+                      const SizedBox(height: 12),
+                      _buildQuickActions(),
+                      const SizedBox(height: 22),
+                      const WaterCampaignCarousel(),
+                      const SizedBox(height: 18),
+                      const EducationalSloganCard(),
+                      const SizedBox(height: 28),
+                      Container(
+                        key: _articlesSectionKey,
+                        child: _buildEducationArticles(),
+                      ),
+                      const SizedBox(height: 22),
+                      const Center(
+                        child: Text(
+                          'Klinik Sanitasi - Puskesmas Sumbersari',
+                          style: TextStyle(
+                            fontFamily: _homeBodyFontFamily,
+                            color: AppColors.muted,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildEducationArticles() {
+    if (_isLoadingArticles && _articles.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: WaterLoadingIndicator()),
+      );
+    }
+
+    if (_articlesError != null && _articles.isEmpty) {
+      return EducationLoadError(
+        message: 'Gagal memuat data: $_articlesError',
+        onRetry: _refreshArticles,
+      );
+    }
+
+    if (_articles.isEmpty) return const EmptyEducationArticles();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeading(
+          'Artikel Edukasi',
+          subtitle: 'Wawasan praktis untuk hidup lebih sehat',
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: EducationArticleTile.cardHeight,
+          child: ListView.builder(
+            key: const Key('education_articles_list'),
+            controller: _educationScrollController,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _articles.length + (_isLoadingMoreArticles ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == _articles.length) {
+                return const SizedBox(
+                  width: 80,
+                  child: Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                );
+              }
+
+              final article = _articles[index];
+              return Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: EducationArticleTile(
+                  key: ValueKey(
+                    'education_article_${article.id.isNotEmpty ? article.id : article.slug}',
+                  ),
+                  imageUrl: article.imageUrl,
+                  category: article.category,
+                  title: article.title,
+                  subtitle: article.excerpt,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ArticleDetailView(article: article),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (_articlesError != null) ...[
+          const SizedBox(height: 8),
+          EducationLoadError(
+            message: 'Gagal memuat artikel berikutnya: $_articlesError',
+            onRetry: _loadMoreArticles,
+          ),
+        ],
+      ],
     );
   }
 

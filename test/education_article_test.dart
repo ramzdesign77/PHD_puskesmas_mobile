@@ -18,6 +18,31 @@ void main() {
       expect(article.imageUrl, 'https://cdn.example/images/air.jpg');
     });
 
+    test('prioritizes image_url over fallback image fields', () {
+      final article = EducationArticle.fromJson({
+        'id': 11,
+        'title': 'Artikel',
+        'category': 'PHBS',
+        'content': 'Konten.',
+        'image_url': 'https://cdn.example/preferred.jpg',
+        'image': 'https://cdn.example/fallback.jpg',
+      }, apiBaseUri);
+
+      expect(article.imageUrl, 'https://cdn.example/preferred.jpg');
+    });
+
+    test('encodes spaces in absolute image URLs', () {
+      final article = EducationArticle.fromJson({
+        'id': 8,
+        'title': 'Air bersih',
+        'category': 'Air',
+        'content': 'Konten.',
+        'image_url': 'https://cdn.example/images/air bersih.jpg',
+      }, apiBaseUri);
+
+      expect(article.imageUrl, 'https://cdn.example/images/air%20bersih.jpg');
+    });
+
     test('uses the API host for absolute loopback storage URLs', () {
       final article = EducationArticle.fromJson({
         'id': 5,
@@ -47,8 +72,56 @@ void main() {
         article.imageUrl,
         'https://sanitasi.example/storage/educations/sanitasi.jpg',
       );
-      expect(article.id, 2);
+      expect(article.id, '2');
       expect(article.excerpt, article.content);
+    });
+
+    test('preserves custom string article IDs and falls back to slug', () {
+      final article = EducationArticle.fromJson({
+        'id_edukasi': 'EDU-ABC-01',
+        'id': 42,
+        'slug': 'panduan-air-bersih',
+        'title': 'Air bersih',
+        'category': 'PHBS',
+        'content': 'Konten.',
+      }, apiBaseUri);
+      final articleWithoutId = EducationArticle.fromJson({
+        'slug': 'sanitasi-sehat',
+        'title': 'Sanitasi',
+        'category': 'PHBS',
+        'content': 'Konten.',
+      }, apiBaseUri);
+
+      expect(article.id, 'EDU-ABC-01');
+      expect(article.slug, 'panduan-air-bersih');
+      expect(articleWithoutId.id, 'sanitasi-sehat');
+      expect(articleWithoutId.slug, 'sanitasi-sehat');
+    });
+
+    test('normalizes numeric IDs and dynamic text fields without throwing', () {
+      final article = EducationArticle(
+        id: 0,
+        title: 'Artikel',
+        category: 'PHBS',
+        excerpt: 'Ringkasan',
+        content: 'Konten',
+      );
+      final parsed = EducationArticle.fromJson({
+        'id_edukasi': 0,
+        'slug': 12,
+        'title': 0,
+        'category': 4,
+        'excerpt': 7,
+        'content': 9,
+      }, apiBaseUri);
+
+      expect(article.id, '0');
+      expect(parsed.id, '0');
+      expect(parsed.slug, '12');
+      expect(parsed.title, '0');
+      expect(parsed.category, '4');
+      expect(parsed.excerpt, '7');
+      expect(parsed.content, '9');
     });
 
     test('keeps an existing storage path and returns null for no image', () {
@@ -73,6 +146,39 @@ void main() {
         'https://sanitasi.example/storage/educations/sampah.jpg',
       );
       expect(articleWithoutImage.imageUrl, isNull);
+    });
+
+    test('normalizes api and repeated storage prefixes in relative paths', () {
+      final article = EducationArticle.fromJson({
+        'id': 9,
+        'title': 'Artikel',
+        'category': 'PHBS',
+        'content': 'Konten.',
+        'gambar_url': '/api/storage/storage/edukasi/foto saya.jpg',
+      }, apiBaseUri);
+
+      expect(
+        article.imageUrl,
+        'https://sanitasi.example/storage/edukasi/foto%20saya.jpg',
+      );
+    });
+
+    test('reads supported backend image field names', () {
+      for (final field in ['gambar_url', 'gambar', 'thumbnail']) {
+        final article = EducationArticle.fromJson({
+          'id': 10,
+          'title': 'Artikel',
+          'category': 'PHBS',
+          'content': 'Konten.',
+          'image_url': '',
+          field: 'edukasi/$field.jpg',
+        }, apiBaseUri);
+
+        expect(
+          article.imageUrl,
+          'https://sanitasi.example/storage/edukasi/$field.jpg',
+        );
+      }
     });
   });
 }

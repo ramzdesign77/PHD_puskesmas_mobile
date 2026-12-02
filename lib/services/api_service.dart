@@ -38,6 +38,15 @@ typedef CitizenReportPage = ({
   int lastPage,
 });
 
+typedef EducationArticlePage = ({
+  List<EducationArticle> articles,
+  int currentPage,
+  int lastPage,
+  int perPage,
+  int total,
+  bool hasMore,
+});
+
 class ApiService {
   ApiService({
     http.Client? client,
@@ -50,6 +59,7 @@ class ApiService {
   final http.Client _client;
   final AuthTokenStore _tokenStore;
   final CitizenReportCache _reportCache;
+  static const _educationArticlesPerPage = 10;
   static const _roleKey = 'auth_role';
   static const _userNameKey = 'auth_user_name';
   static const _userPhoneKey = 'auth_user_phone';
@@ -239,9 +249,9 @@ class ApiService {
     String? fallbackEmail,
     String? fallbackPhone,
   }) async {
-    final responseData = response['data'] as Map<String, dynamic>?;
-    final token =
-        response['token'] as String? ?? responseData?['token'] as String?;
+    final responseData = _stringKeyedMap(response['data']);
+    final tokenValue = response['token'] ?? responseData?['token'];
+    final token = tokenValue is String ? tokenValue : null;
     if (token == null || token.isEmpty) {
       throw const ApiException('Token login tidak diterima server.');
     }
@@ -288,9 +298,10 @@ class ApiService {
           fallbackPhone?.trim() ??
           '',
     );
+    final villageValue = user['nama_desa'] ?? user['desa'];
     await preferences.setString(
       _userVillageKey,
-      user['nama_desa'] as String? ?? user['desa'] as String? ?? '',
+      villageValue?.toString() ?? '',
     );
     await preferences.setString(_userRtKey, user['rt']?.toString() ?? '');
     await preferences.setString(_userRwKey, user['rw']?.toString() ?? '');
@@ -388,21 +399,28 @@ class ApiService {
   }
 
   Map<String, dynamic> _userFromResponse(Map<String, dynamic> response) {
-    final user = response['user'];
-    if (user is Map<String, dynamic>) return user;
+    final user = _stringKeyedMap(response['user']);
+    if (user != null) return user;
 
-    final data = response['data'];
-    if (data is Map<String, dynamic>) {
-      final nestedUser = data['user'];
-      if (nestedUser is Map<String, dynamic>) return nestedUser;
+    final data = _stringKeyedMap(response['data']);
+    if (data != null) {
+      final nestedUser = _stringKeyedMap(data['user']);
+      if (nestedUser != null) return nestedUser;
       return data;
     }
     return const {};
   }
 
+  Map<String, dynamic>? _stringKeyedMap(Object? value) =>
+      value is Map ? _mapWithStringKeys(value) : null;
+
+  Map<String, dynamic> _mapWithStringKeys(Map value) => {
+    for (final entry in value.entries) entry.key.toString(): entry.value,
+  };
+
   String? _roleFromResponse(Map<String, dynamic> response) {
     final user = _userFromResponse(response);
-    final data = response['data'] as Map<String, dynamic>?;
+    final data = _stringKeyedMap(response['data']);
     final role =
         response['role'] ??
         response['level'] ??
@@ -424,19 +442,78 @@ class ApiService {
   }
 
   Future<List<EducationArticle>> getArticles() async {
+    final result = await getArticlePage();
+    return result.articles;
+  }
+
+  Future<EducationArticlePage> getArticlePage({int page = 1}) async {
     final response = await _get(
-      _endpoint('edukasi'),
+      _endpoint('v1/educations').replace(
+        queryParameters: {
+          'page': '$page',
+          'per_page': '$_educationArticlesPerPage',
+        },
+      ),
       headers: {'Accept': 'application/json'},
     );
     final body = _decode(response);
-    final rows = body['data'] as List<dynamic>? ?? [];
-
-    return rows
+    final data = body['data'];
+    final nestedData = data is Map ? data['data'] : data;
+    final rows = nestedData is List ? nestedData : const <dynamic>[];
+    final articles = rows
+        .whereType<Map>()
         .map(
-          (row) =>
-              EducationArticle.fromJson(row as Map<String, dynamic>, _baseUri),
+          (row) => EducationArticle.fromJson(_mapWithStringKeys(row), _baseUri),
         )
         .toList();
+    final bodyMeta = body['meta'];
+    final dataMeta = data is Map ? data['meta'] : null;
+    final meta = bodyMeta is Map
+        ? bodyMeta
+        : dataMeta is Map
+        ? dataMeta
+        : data is Map
+        ? data
+        : null;
+    final bodyLinks = body['links'];
+    final dataLinks = data is Map ? data['links'] : null;
+    final links = bodyLinks is Map
+        ? bodyLinks
+        : dataLinks is Map
+        ? dataLinks
+        : null;
+    final currentPage =
+        _paginationInt(meta?['current_page']) ??
+        _paginationInt(body['current_page']) ??
+        page;
+    final total =
+        _paginationInt(meta?['total']) ?? _paginationInt(body['total']) ?? 0;
+    final serverPerPage =
+        _paginationInt(meta?['per_page']) ?? _paginationInt(body['per_page']);
+    final perPage = serverPerPage != null && serverPerPage > 0
+        ? serverPerPage
+        : _educationArticlesPerPage;
+    final serverHasMore =
+        _paginationBool(meta?['has_more']) ?? _paginationBool(body['has_more']);
+    final lastPage =
+        _paginationInt(meta?['last_page']) ??
+        _paginationInt(body['last_page']) ??
+        (total > 0
+            ? (total + perPage - 1) ~/ perPage
+            : serverHasMore == true || links?['next'] != null || rows.isNotEmpty
+            ? currentPage + 1
+            : currentPage);
+    final hasMore =
+        serverHasMore ?? (links?['next'] != null || currentPage < lastPage);
+
+    return (
+      articles: articles,
+      currentPage: currentPage,
+      lastPage: lastPage < currentPage ? currentPage : lastPage,
+      perPage: perPage,
+      total: total,
+      hasMore: hasMore,
+    );
   }
 
   Future<List<Village>> getVillages() async {
@@ -522,7 +599,13 @@ class ApiService {
       headers: {'Accept': 'application/json'},
     );
     final body = _decode(response);
-    final ticketData = body['data'] as Map<String, dynamic>;
+    final ticketData = _stringKeyedMap(body['data']);
+    if (ticketData == null) {
+      throw ApiException(
+        'Format detail laporan dari server tidak valid.',
+        statusCode: response.statusCode,
+      );
+    }
     final responseCode = ticketData['kode_tiket'];
     final ticket = TicketStatus.fromJson({
       ...ticketData,
@@ -608,10 +691,11 @@ class ApiService {
     final body = _decode(response);
     final payload = body['data'];
     final nestedPayload = payload is Map ? payload : null;
+    final nestedRows = nestedPayload?['data'];
     final rows = payload is List
         ? payload
-        : nestedPayload?['data'] is List
-        ? nestedPayload!['data'] as List
+        : nestedRows is List
+        ? nestedRows
         : null;
     if (rows == null) {
       throw ApiException(
@@ -628,19 +712,23 @@ class ApiService {
           statusCode: response.statusCode,
         );
       }
-      final report = TicketStatus.fromJson(Map<String, dynamic>.from(row));
+      final report = TicketStatus.fromJson(_mapWithStringKeys(row));
       if (report.code.trim().isNotEmpty) reports.add(report);
     }
 
-    final meta = body['meta'] is Map
-        ? body['meta'] as Map
-        : nestedPayload?['meta'] is Map
-        ? nestedPayload!['meta'] as Map
+    final bodyMeta = body['meta'];
+    final nestedMeta = nestedPayload?['meta'];
+    final meta = bodyMeta is Map
+        ? bodyMeta
+        : nestedMeta is Map
+        ? nestedMeta
         : nestedPayload;
-    final links = body['links'] is Map
-        ? body['links'] as Map
-        : nestedPayload?['links'] is Map
-        ? nestedPayload!['links'] as Map
+    final bodyLinks = body['links'];
+    final nestedLinks = nestedPayload?['links'];
+    final links = bodyLinks is Map
+        ? bodyLinks
+        : nestedLinks is Map
+        ? nestedLinks
         : null;
     final currentPage =
         _paginationInt(meta?['current_page']) ??
@@ -692,6 +780,24 @@ class ApiService {
     return value is String ? int.tryParse(value) : null;
   }
 
+  bool? _paginationBool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is! String) return null;
+    switch (value.trim().toLowerCase()) {
+      case 'true':
+      case '1':
+      case 'yes':
+        return true;
+      case 'false':
+      case '0':
+      case 'no':
+        return false;
+      default:
+        return null;
+    }
+  }
+
   static Future<void> clearLegacyCitizenReportData(
     SharedPreferences preferences,
   ) async {
@@ -716,55 +822,53 @@ class ApiService {
   Uri _endpoint(String path) => _baseUri.resolve(path);
 
   Map<String, dynamic> _decode(http.Response response) {
-    Map<String, dynamic> body;
     try {
       final decoded = jsonDecode(response.body);
       if (decoded is! Map) {
         throw const FormatException('Respons bukan objek JSON.');
       }
-      body = Map<String, dynamic>.from(decoded);
+      final body = _mapWithStringKeys(decoded);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final fieldErrors = <String, String>{};
+        final rawErrors = body['errors'];
+        if (rawErrors is Map) {
+          for (final entry in rawErrors.entries) {
+            final rawMessages = entry.value;
+            final message = rawMessages is Iterable
+                ? rawMessages
+                      .map((value) => value?.toString().trim() ?? '')
+                      .firstWhere((value) => value.isNotEmpty, orElse: () => '')
+                : rawMessages?.toString().trim() ?? '';
+            if (message.isNotEmpty) {
+              fieldErrors[entry.key.toString()] = message;
+            }
+          }
+        }
+        final rawResponseMessage = body['message'];
+        final responseMessage = rawResponseMessage?.toString();
+        throw ApiException(
+          response.statusCode == 429
+              ? 'Terlalu banyak percobaan, silakan tunggu 1 menit'
+              : response.statusCode == 401 || response.statusCode == 419
+              ? 'Sesi telah berakhir. Silakan masuk kembali.'
+              : fieldErrors.values.firstOrNull ??
+                    (responseMessage != null && responseMessage.isNotEmpty
+                        ? responseMessage
+                        : null) ??
+                    'Permintaan gagal. Coba lagi.',
+          statusCode: response.statusCode,
+          fieldErrors: Map.unmodifiable(fieldErrors),
+        );
+      }
+
+      return body;
     } on FormatException {
       throw ApiException(
         'Respons server tidak dapat dibaca.',
         statusCode: response.statusCode,
       );
     }
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final fieldErrors = <String, String>{};
-      final rawErrors = body['errors'];
-      if (rawErrors is Map) {
-        for (final entry in rawErrors.entries) {
-          final rawMessages = entry.value;
-          final message = rawMessages is Iterable
-              ? rawMessages
-                    .whereType<String>()
-                    .map((value) => value.trim())
-                    .firstWhere((value) => value.isNotEmpty, orElse: () => '')
-              : rawMessages is String
-              ? rawMessages.trim()
-              : '';
-          if (message.isNotEmpty) {
-            fieldErrors[entry.key.toString()] = message;
-          }
-        }
-      }
-      throw ApiException(
-        response.statusCode == 429
-            ? 'Terlalu banyak percobaan, silakan tunggu 1 menit'
-            : response.statusCode == 401 || response.statusCode == 419
-            ? 'Sesi telah berakhir. Silakan masuk kembali.'
-            : fieldErrors.values.firstOrNull ??
-                  (body['message'] is String
-                      ? body['message'] as String
-                      : null) ??
-                  'Permintaan gagal. Coba lagi.',
-        statusCode: response.statusCode,
-        fieldErrors: Map.unmodifiable(fieldErrors),
-      );
-    }
-
-    return body;
   }
 }
 

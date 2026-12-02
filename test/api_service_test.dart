@@ -64,6 +64,104 @@ void main() {
     expect(villages.single.name, 'Kebonsari');
   });
 
+  test('loads paginated education articles and image aliases', () async {
+    late http.Request request;
+    final apiService = ApiService(
+      tokenStore: MemoryAuthTokenStore(),
+      client: MockClient((receivedRequest) async {
+        request = receivedRequest;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id_edukasi': 'EDU-01',
+                'title': 'Artikel',
+                'category': 'PHBS',
+                'content': 'Konten.',
+                'image_url': 'http://localhost:8000/storage/edukasi/a.jpg',
+              },
+              {
+                'id_edukasi': 'EDU-02',
+                'title': 'Artikel lain',
+                'category': 'PHBS',
+                'content': 'Konten.',
+                'gambar': 'storage/edukasi/b.jpg',
+              },
+            ],
+            'meta': {
+              'current_page': 2,
+              'last_page': 4,
+              'per_page': 10,
+              'total': 34,
+              'has_more': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final result = await apiService.getArticlePage(page: 2);
+
+    expect(request.url.path, '/api/v1/educations');
+    expect(request.url.queryParameters, {'page': '2', 'per_page': '10'});
+    expect(result.currentPage, 2);
+    expect(result.lastPage, 4);
+    expect(result.perPage, 10);
+    expect(result.total, 34);
+    expect(result.hasMore, isTrue);
+    expect(result.articles, hasLength(2));
+    expect(result.articles.map((article) => article.id), ['EDU-01', 'EDU-02']);
+    expect(
+      result.articles.first.imageUrl,
+      'https://ottersan.wstif-polije.com/storage/edukasi/a.jpg',
+    );
+    expect(
+      result.articles.last.imageUrl,
+      'https://ottersan.wstif-polije.com/storage/edukasi/b.jpg',
+    );
+  });
+
+  test('reads nested education data and its pagination metadata', () async {
+    final apiService = ApiService(
+      tokenStore: MemoryAuthTokenStore(),
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': {
+              'data': [
+                {
+                  'id': 7,
+                  'title': 'Artikel nested',
+                  'category': 'PHBS',
+                  'content': 'Konten.',
+                },
+              ],
+              'current_page': 3,
+              'last_page': 3,
+              'per_page': 10,
+              'total': 21,
+              'has_more': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+
+    final result = await apiService.getArticlePage(page: 3);
+
+    expect(result.articles, hasLength(1));
+    expect(result.articles.single.title, 'Artikel nested');
+    expect(result.currentPage, 3);
+    expect(result.lastPage, 3);
+    expect(result.perPage, 10);
+    expect(result.total, 21);
+    expect(result.hasMore, isFalse);
+  });
+
   test(
     'requests authenticated citizen report pages with combined filters',
     () async {
