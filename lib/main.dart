@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
+import 'services/profile_service.dart';
+import 'services/session_expiry_handler.dart';
 import 'theme/app_theme.dart';
 import 'views/auth/login_view.dart';
 import 'views/auth/register_view.dart';
@@ -13,27 +15,45 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  MyApp({super.key, ApiService? apiService, AuthService? authService})
-    : _apiService = apiService ?? ApiService(),
-      _authService = authService ?? AuthService();
+  MyApp({
+    super.key,
+    ApiService? apiService,
+    AuthService? authService,
+    ProfileService? profileService,
+  }) : _apiService = apiService ?? ApiService(),
+       _authService = authService ?? AuthService(),
+       _profileService = profileService ?? ProfileService();
 
   final ApiService _apiService;
   final AuthService _authService;
+  final ProfileService _profileService;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: SessionExpiryHandler.navigatorKey,
+      scaffoldMessengerKey: SessionExpiryHandler.messengerKey,
       title: 'OtterSan',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: SplashView(apiService: _apiService, authService: _authService),
+      home: SplashView(
+        apiService: _apiService,
+        authService: _authService,
+        profileService: _profileService,
+      ),
       routes: {
         '/login': (_) => LoginView(authService: _authService),
         '/register': (_) => RegisterView(apiService: _apiService),
-        '/home': (_) =>
-            MainShell(apiService: _apiService, authService: _authService),
-        '/home-warga': (_) =>
-            MainShell(apiService: _apiService, authService: _authService),
+        '/home': (_) => MainShell(
+          apiService: _apiService,
+          authService: _authService,
+          profileService: _profileService,
+        ),
+        '/home-warga': (_) => MainShell(
+          apiService: _apiService,
+          authService: _authService,
+          profileService: _profileService,
+        ),
       },
     );
   }

@@ -254,7 +254,7 @@ class _ProfileViewState extends State<ProfileView> {
           if (snapshot.hasError) {
             return ListView(
               key: const Key('profile_settings_scroll'),
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.only(bottom: 120),
               children: [
                 ProfilePageHeader(
                   title: 'Pengaturan',
@@ -296,7 +296,7 @@ class _ProfileViewState extends State<ProfileView> {
           }
           return ListView(
             key: const Key('profile_settings_scroll'),
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.only(bottom: 120),
             children: [
               ProfilePageHeader(
                 title: 'Pengaturan',

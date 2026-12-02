@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -8,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_config.dart';
 import '../models/saved_address.dart';
 import 'auth_token_storage.dart';
+import 'session_expiry_handler.dart';
 
 class LocalProfile {
   LocalProfile({
@@ -382,7 +384,8 @@ class ProfileService {
       if (response.statusCode == 401 &&
           _loadedToken != null &&
           await _tokenStore.getToken() == _loadedToken) {
-        await _tokenStore.deleteToken();
+        await _tokenStore.clearAuthentication();
+        SessionExpiryHandler.redirectToLogin();
       }
       throw const ProfileException(
         'Sesi login tidak valid. Silakan masuk kembali.',
@@ -411,7 +414,7 @@ class ProfileService {
     }
     if (response.statusCode == 429) {
       throw const ProfileException(
-        'Terlalu banyak percobaan. Coba lagi dalam satu menit.',
+        'Terlalu banyak percobaan, silakan tunggu 1 menit',
       );
     }
     throw ProfileException(
@@ -486,6 +489,10 @@ class ProfileService {
     } on TimeoutException {
       throw const ProfileException(
         'Server terlalu lama merespons. Muat ulang profil untuk memeriksa perubahan.',
+      );
+    } on SocketException {
+      throw const ProfileException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
       );
     } on http.ClientException {
       throw const ProfileException(

@@ -30,8 +30,8 @@ class VisitSchedule {
     this.reporterPhone = '',
   });
 
-  final int id;
-  final int? scheduleId;
+  final String id;
+  final String? scheduleId;
   final String reporterName;
   final String address;
   final String village;
@@ -103,56 +103,33 @@ class VisitSchedule {
 
   /// Parsing dari respons JSON API Laravel
   factory VisitSchedule.fromJson(Map<String, dynamic> json) {
-    final scheduleValue = json['jadwal'] ?? json['schedule'];
-    final schedule = scheduleValue is Map
-        ? Map<String, dynamic>.from(scheduleValue)
-        : null;
-    final location = json['lokasi'] is Map
-        ? Map<String, dynamic>.from(json['lokasi'] as Map)
-        : const <String, dynamic>{};
-    final villageValue = json['desa'] is Map
-        ? json['desa']
-        : json['village'] is Map
-        ? json['village']
-        : json['lokasi'] is Map
-        ? ((json['lokasi'] as Map)['desa'] is Map
-              ? (json['lokasi'] as Map)['desa']
-              : null)
-        : null;
-    final villageMap = villageValue is Map
-        ? Map<String, dynamic>.from(villageValue)
-        : const <String, dynamic>{};
-    final reporterValue = json['pelapor'] is Map
-        ? json['pelapor']
-        : json['user'] is Map
-        ? json['user']
-        : json['warga'] is Map
-        ? json['warga']
-        : null;
-    final reporterMap = reporterValue is Map
-        ? Map<String, dynamic>.from(reporterValue)
-        : const <String, dynamic>{};
+    final schedule = _map(json['jadwal'] ?? json['schedule']);
+    final location = _map(json['lokasi']) ?? const <String, dynamic>{};
+    final villageMap =
+        _map(json['desa']) ??
+        _map(json['village']) ??
+        _map(location['desa']) ??
+        const <String, dynamic>{};
+    final reporterMap =
+        _map(json['pelapor']) ??
+        _map(json['user']) ??
+        _map(json['warga']) ??
+        const <String, dynamic>{};
     final inspectionValue =
         json['hasil_inspeksi'] ??
         json['inspection'] ??
         json['hasil_ikl'] ??
         schedule?['hasil_inspeksi'];
-    final inspection = inspectionValue is Map
-        ? Map<String, dynamic>.from(inspectionValue)
-        : const <String, dynamic>{};
+    final inspection = _map(inspectionValue) ?? const <String, dynamic>{};
     final reportValue =
         json['laporan'] ?? json['report'] ?? json['aduan'] ?? json['data'];
-    final report = reportValue is Map
-        ? Map<String, dynamic>.from(reportValue)
-        : const <String, dynamic>{};
+    final report = _map(reportValue) ?? const <String, dynamic>{};
     final desaValue =
         json['desa'] ??
         json['village_name'] ??
         report['desa'] ??
         report['village'];
-    final desaMap = desaValue is Map
-        ? Map<String, dynamic>.from(desaValue)
-        : const <String, dynamic>{};
+    final desaMap = _map(desaValue) ?? const <String, dynamic>{};
     final nestedLocation = _map(report['lokasi']) ?? location;
     final nestedPelapor = _map(report['pelapor']) ?? reporterMap;
     final alamatDetail = _stringValue(
@@ -242,10 +219,8 @@ class VisitSchedule {
         location['nama_desa'] ??
         location['desa'];
     return VisitSchedule(
-      scheduleId: scheduleId is int
-          ? scheduleId
-          : int.tryParse(scheduleId?.toString() ?? ''),
-      id: id is int ? id : int.tryParse(id?.toString() ?? '') ?? 0,
+      scheduleId: _identifier(scheduleId),
+      id: _identifier(id) ?? '0',
       reporterName: _stringValue(reporterName, fallback: 'Warga Pelapor'),
       address: _stringValue(
         alamatDetail.isNotEmpty
@@ -329,11 +304,7 @@ class VisitSchedule {
       officerNote: _stringValue(
         schedule?['catatan_petugas'] ?? json['catatan_petugas'],
       ),
-      photoUrl: json['foto_bukti'] is String
-          ? json['foto_bukti'] as String
-          : schedule?['foto_bukti'] is String
-          ? schedule!['foto_bukti'] as String
-          : null,
+      photoUrl: _optionalString(json['foto_bukti'] ?? schedule?['foto_bukti']),
       isInspection: isInspectionValue,
       riskCategory: _optionalString(
         inspection['kategori_risiko'] ??
@@ -360,8 +331,8 @@ class VisitSchedule {
 
   /// Salin objek dengan nilai yang diperbarui (immutable update)
   VisitSchedule copyWith({
-    int? id,
-    int? scheduleId,
+    String? id,
+    String? scheduleId,
     String? reporterName,
     String? address,
     String? village,
@@ -420,6 +391,15 @@ String _stringValue(Object? value, {String fallback = '-'}) =>
 String? _optionalString(Object? value) =>
     value is String && value.trim().isNotEmpty ? value.trim() : null;
 
+String? _identifier(Object? value) {
+  if (value is String) {
+    final normalized = value.trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+  if (value is num && value.isFinite) return value.toString();
+  return null;
+}
+
 double? _toDouble(Object? value) {
   final parsed = value is num
       ? value.toDouble()
@@ -428,9 +408,11 @@ double? _toDouble(Object? value) {
 }
 
 Map<String, dynamic>? _map(Object? value) {
-  if (value is Map<String, dynamic>) return value;
-  if (value is Map) return Map<String, dynamic>.from(value);
-  return null;
+  if (value is! Map) return null;
+  return {
+    for (final entry in value.entries)
+      if (entry.key is String) entry.key as String: entry.value,
+  };
 }
 
 String _normalizeCategory(Object? value) {
@@ -440,7 +422,7 @@ String _normalizeCategory(Object? value) {
 /// Data dummy untuk preview UI sebelum API dihubungkan.
 final List<VisitSchedule> dummyVisitSchedules = [
   const VisitSchedule(
-    id: 1,
+    id: '1',
     reporterName: 'Budi Santoso',
     address: 'Jl. Melati No. 12',
     village: 'Desa Sukamaju',
@@ -453,7 +435,7 @@ final List<VisitSchedule> dummyVisitSchedules = [
     ticketCode: 'TKT-001',
   ),
   const VisitSchedule(
-    id: 2,
+    id: '2',
     reporterName: 'Siti Rahayu',
     address: 'Jl. Dahlia No. 5',
     village: 'Desa Cikaret',
@@ -466,7 +448,7 @@ final List<VisitSchedule> dummyVisitSchedules = [
     ticketCode: 'TKT-002',
   ),
   const VisitSchedule(
-    id: 3,
+    id: '3',
     reporterName: 'Ahmad Fauzi',
     address: 'Jl. Anggrek No. 8',
     village: 'Desa Bojong',
@@ -480,7 +462,7 @@ final List<VisitSchedule> dummyVisitSchedules = [
     officerNote: 'Telah dilakukan perbaikan ringan. Disarankan pengajuan anggaran perbaikan besar ke desa.',
   ),
   const VisitSchedule(
-    id: 4,
+    id: '4',
     reporterName: 'Dewi Lestari',
     address: 'Jl. Kenanga No. 22',
     village: 'Desa Sukamaju',
@@ -494,7 +476,7 @@ final List<VisitSchedule> dummyVisitSchedules = [
     ticketCode: 'TKT-004',
   ),
   const VisitSchedule(
-    id: 5,
+    id: '5',
     reporterName: 'Hendra Gunawan',
     address: 'Jl. Mawar No. 3',
     village: 'Desa Cikaret',

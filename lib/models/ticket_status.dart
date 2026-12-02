@@ -192,5 +192,5 @@ String? _stringValue(Object? value) {
 
 int? _parseRiskScore(Object? value) {
   final score = value is int ? value : int.tryParse(value?.toString() ?? '');
-  return score != null && score >= 0 && score <= 5 ? score : null;
+  return score != null && score >= 0 && score <= 7 ? score : null;
 }

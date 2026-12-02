@@ -43,4 +43,19 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('removes corrupted or wrongly typed cached filter data', () async {
+    SharedPreferences.setMockInitialValues({
+      'tracking_filter_citizen-1': '{bad json',
+      'tracking_filter_citizen-2': 42,
+    });
+    final preferences = TrackingFilterPreferences();
+
+    expect(await preferences.load('citizen-1'), isNull);
+    expect(await preferences.load('citizen-2'), isNull);
+
+    final store = await SharedPreferences.getInstance();
+    expect(store.containsKey('tracking_filter_citizen-1'), isFalse);
+    expect(store.containsKey('tracking_filter_citizen-2'), isFalse);
+  });
 }

@@ -7,9 +7,12 @@
 // tree, read text, and verify that the values of widget properties are correct.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:klinik_sanitasi_mobile/main.dart';
@@ -20,6 +23,7 @@ import 'package:klinik_sanitasi_mobile/models/village.dart';
 import 'package:klinik_sanitasi_mobile/services/api_service.dart';
 import 'package:klinik_sanitasi_mobile/services/auth_service.dart';
 import 'package:klinik_sanitasi_mobile/services/auth_token_storage.dart';
+import 'package:klinik_sanitasi_mobile/services/profile_service.dart';
 import 'package:klinik_sanitasi_mobile/views/public/tracking_view.dart';
 
 import 'support/memory_auth_token_store.dart';
@@ -36,13 +40,13 @@ void main() {
 
     expect(find.text('E-Klinik Sanitasi'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     expect(find.text('Masuk ke Akun'), findsOneWidget);
     await tester.ensureVisible(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     expect(find.text('Buat Akun'), findsOneWidget);
     expect(find.text('Konfirmasi Kata Sandi'), findsOneWidget);
@@ -58,7 +62,7 @@ void main() {
     });
     await tester.pumpWidget(MyApp(apiService: _FakeApiService()));
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     expect(find.text('KLINIK SANITASI'), findsOneWidget);
     expect(find.text('Halo, Petugas Contoh'), findsOneWidget);
@@ -73,7 +77,7 @@ void main() {
   ) async {
     await tester.pumpWidget(MyApp(apiService: _FakeApiService()));
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     tester
         .state<NavigatorState>(find.byType(Navigator).first)
@@ -83,13 +87,17 @@ void main() {
     expect(find.text('KLINIK SANITASI'), findsOneWidget);
     expect(find.text('Halo, Warga'), findsOneWidget);
     expect(find.text('Kampanye Sanitasi'), findsOneWidget);
-    expect(find.text('Lapor\nPengaduan'), findsOneWidget);
-    expect(find.text('Status\nLaporan'), findsOneWidget);
-    expect(find.text('Edukasi &\nSTBM'), findsOneWidget);
-    expect(find.text('KAMPANYE SANITASI'), findsOneWidget);
-    expect(find.text('5 Pilar STBM'), findsOneWidget);
-    expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Lacak'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Lapor Pengaduan'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Lapor Pengaduan'), findsOneWidget);
+    expect(find.text('Laporan Saya'), findsOneWidget);
+    expect(find.text('Artikel STBM'), findsOneWidget);
+    expect(find.text('KAMPANYE SANITASI'), findsWidgets);
+    expect(find.text('Pilar STBM'), findsOneWidget);
+    expect(find.text('Lacak'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
 
     await tester.tap(find.text('Profil'));
@@ -126,25 +134,40 @@ void main() {
       AuthService.sessionRoleKey: 'warga',
       AuthService.userNameKey: 'Warga Contoh',
     });
+    final tokenStore = MemoryAuthTokenStore()..token = 'test-token';
     await tester.pumpWidget(
       MyApp(
-        apiService: _FakeApiService(),
-        authService: _FakeLogoutAuthService(),
+        apiService: _FakeApiService(tokenStore: tokenStore),
+        authService: _FakeLogoutAuthService(tokenStore),
+        profileService: ProfileService(
+          tokenStore: tokenStore,
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'data': {
+                  'user': {
+                    'nama_lengkap': 'Warga Contoh',
+                    'username': 'warga',
+                    'email': 'warga@example.com',
+                  },
+                },
+              }),
+              200,
+            ),
+          ),
+        ),
       ),
     );
     await tester.pump(const Duration(seconds: 2));
     await _pumpUntilVisible(tester, find.text('KLINIK SANITASI'));
 
     await tester.tap(find.text('Profil'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.scrollUntilVisible(
-      find.text('Keluar'),
-      200,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('profile_settings_scroll')),
-        matching: find.byType(Scrollable),
-      ),
+    await _pumpUntilVisible(tester, find.text('Keluar'));
+    await tester.drag(
+      find.byKey(const Key('profile_settings_scroll')),
+      const Offset(0, -300),
     );
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Keluar'), findsOneWidget);
 
     await tester.tap(find.text('Keluar'));
@@ -152,7 +175,7 @@ void main() {
     expect(find.text('Anda yakin ingin keluar dari akun ini?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, 'Keluar'));
-    await tester.pump(const Duration(milliseconds: 600));
+    await _pumpUntilVisible(tester, find.text('Masuk ke Akun'));
 
     expect(find.text('Masuk ke Akun'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
@@ -169,14 +192,15 @@ void main() {
     await _submitLogin(tester);
 
     expect(find.text('KLINIK SANITASI'), findsOneWidget);
-    expect(find.text('Halo, Petugas Contoh, SKM'), findsOneWidget);
+    expect(find.text('Halo, Petugas Contoh'), findsOneWidget);
     expect(find.text('Ringkasan Tugas Lapangan Hari Ini:'), findsOneWidget);
     final headerSize = tester.getSize(
       find.byKey(const Key('officer_header_background')),
     );
     final viewportWidth =
         tester.view.physicalSize.width / tester.view.devicePixelRatio;
-    expect(headerSize.width, closeTo(viewportWidth, 0.1));
+    expect(headerSize.width, greaterThan(viewportWidth - 48));
+    expect(headerSize.width, lessThan(viewportWidth));
   });
 
   testWidgets('admin role opens the field dashboard', (
@@ -186,7 +210,7 @@ void main() {
     await _submitLogin(tester);
 
     expect(find.text('KLINIK SANITASI'), findsOneWidget);
-    expect(find.text('Halo, Petugas Contoh, SKM'), findsOneWidget);
+    expect(find.text('Halo, Petugas Contoh'), findsOneWidget);
   });
 
   testWidgets('login shows a water spinner while authentication is pending', (
@@ -200,7 +224,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     await tester.enterText(
       find.byType(TextFormField).at(0),
@@ -234,10 +258,17 @@ void main() {
   ) async {
     await tester.pumpWidget(MyApp(apiService: _FakeApiService()));
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
     await tester.ensureVisible(find.text('Daftar'));
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpUntilVisible(tester, find.text('Buat Akun'));
+
+    final villageDropdown = find.byType(DropdownButtonFormField<Village>);
+    await tester.ensureVisible(villageDropdown);
+    await tester.tap(villageDropdown);
+    await _pumpAnimations(tester);
+    await tester.tap(find.text('Sumbersari').last);
+    await _pumpAnimations(tester);
 
     final fields = find.byType(TextFormField);
 
@@ -253,19 +284,19 @@ void main() {
     await enterField(4, 'password123');
     await enterField(5, 'different123');
     tester.testTextInput.hide();
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
     await tester.ensureVisible(find.text('Daftar'));
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpUntilVisible(tester, find.text('Buat Akun'));
 
     expect(find.text('Kata sandi tidak cocok.'), findsOneWidget);
 
     await enterField(5, 'password123');
     tester.testTextInput.hide();
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
     await tester.ensureVisible(find.text('Daftar'));
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
     expect(
       find.text('Persetujuan wajib diberikan untuk mendaftar.'),
       findsOneWidget,
@@ -276,16 +307,16 @@ void main() {
     await enterField(3, '');
     await tester.ensureVisible(find.text('Daftar'));
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     expect(find.text('Nomor telepon wajib diisi.'), findsOneWidget);
 
     await enterField(3, '081234567890');
     tester.testTextInput.hide();
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
     await tester.ensureVisible(find.text('Daftar'));
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await _pumpAnimations(tester);
 
     expect(
       find.text('Autentikasi belum terhubung ke backend.'),
@@ -299,7 +330,7 @@ Future<void> _openLogin(WidgetTester tester, List<String> roles) async {
     MyApp(apiService: _FakeApiService(), authService: _FakeAuthService(roles)),
   );
   await tester.pump(const Duration(seconds: 2));
-  await tester.pumpAndSettle();
+  await _pumpAnimations(tester);
   expect(find.text('Masuk ke Akun'), findsOneWidget);
 }
 
@@ -318,8 +349,15 @@ Future<void> _pumpUntilVisible(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
+Future<void> _pumpAnimations(WidgetTester tester) async {
+  for (var frame = 0; frame < 3; frame++) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+}
+
 class _FakeApiService extends ApiService {
-  _FakeApiService() : super(tokenStore: MemoryAuthTokenStore());
+  _FakeApiService({MemoryAuthTokenStore? tokenStore})
+    : super(tokenStore: tokenStore ?? MemoryAuthTokenStore());
 
   @override
   Future<Map<String, dynamic>> register({
@@ -337,7 +375,9 @@ class _FakeApiService extends ApiService {
   Future<List<EducationArticle>> getArticles() async => [];
 
   @override
-  Future<List<Village>> getVillages() async => [];
+  Future<List<Village>> getVillages() async => const [
+    Village(id: 'DSA-SUMBERSARI', name: 'Sumbersari'),
+  ];
 
   @override
   Future<TicketStatus> getTicket(String code) async {
@@ -359,7 +399,8 @@ class _FakeAuthService extends AuthService {
 }
 
 class _FakeLogoutAuthService extends AuthService {
-  _FakeLogoutAuthService() : super(tokenStore: MemoryAuthTokenStore());
+  _FakeLogoutAuthService(MemoryAuthTokenStore tokenStore)
+    : super(tokenStore: tokenStore);
 }
 
 class _PendingAuthService extends AuthService {

@@ -138,6 +138,34 @@ void main() {
     );
   });
 
+  test('maps register rate limits to the friendly message', () async {
+    final apiService = ApiService(
+      tokenStore: MemoryAuthTokenStore(),
+      client: MockClient(
+        (_) async =>
+            http.Response(jsonEncode({'message': 'Too many requests.'}), 429),
+      ),
+    );
+
+    await expectLater(
+      apiService.register(
+        namaLengkap: 'Warga Contoh',
+        username: 'warga',
+        email: 'WARGA@example.com',
+        password: 'password123',
+        phone: '08123456789',
+        villageId: 'DSA-KEBONSARI',
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          'Terlalu banyak percobaan, silakan tunggu 1 menit',
+        ),
+      ),
+    );
+  });
+
   test('removes an expired bearer session after a 401 response', () async {
     SharedPreferences.setMockInitialValues({
       'auth_role': 'warga',
@@ -155,11 +183,13 @@ void main() {
     await expectLater(
       apiService.getCitizenReportsPage(page: 1),
       throwsA(
-        isA<ApiException>().having(
-          (error) => error.statusCode,
-          'statusCode',
-          401,
-        ),
+        isA<ApiException>()
+            .having((error) => error.statusCode, 'statusCode', 401)
+            .having(
+              (error) => error.message,
+              'message',
+              'Sesi telah berakhir. Silakan masuk kembali.',
+            ),
       ),
     );
 

@@ -66,7 +66,7 @@ abstract final class RiskScore {
   };
 
   static List<String> questionsFor(String category) =>
-      categoryQuestions[category] ?? categoryQuestions['sumur_gali']!;
+      categoryQuestions[category] ?? categoryQuestions.values.first;
 
   static int totalDynamic(List<bool> answers) {
     if (answers.length != 7) {

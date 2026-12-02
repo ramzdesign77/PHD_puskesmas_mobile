@@ -14,6 +14,7 @@ import '../models/village.dart';
 import 'auth_token_storage.dart';
 import 'citizen_report_cache.dart';
 import 'profile_service.dart';
+import 'session_expiry_handler.dart';
 import 'tracking_filter_preferences.dart';
 
 class ApiException implements Exception {
@@ -218,6 +219,7 @@ class ApiService {
         tokenStore: _tokenStore,
         reportCache: _reportCache,
       );
+      SessionExpiryHandler.redirectToLogin();
     } on AuthTokenStorageException {
       throw const ApiException(
         'Sesi berakhir, tetapi token lokal tidak dapat dihapus.',
@@ -716,7 +718,11 @@ class ApiService {
   Map<String, dynamic> _decode(http.Response response) {
     Map<String, dynamic> body;
     try {
-      body = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) {
+        throw const FormatException('Respons bukan objek JSON.');
+      }
+      body = Map<String, dynamic>.from(decoded);
     } on FormatException {
       throw ApiException(
         'Respons server tidak dapat dibaca.',
@@ -744,9 +750,15 @@ class ApiService {
         }
       }
       throw ApiException(
-        fieldErrors.values.firstOrNull ??
-            body['message'] as String? ??
-            'Permintaan gagal. Coba lagi.',
+        response.statusCode == 429
+            ? 'Terlalu banyak percobaan, silakan tunggu 1 menit'
+            : response.statusCode == 401 || response.statusCode == 419
+            ? 'Sesi telah berakhir. Silakan masuk kembali.'
+            : fieldErrors.values.firstOrNull ??
+                  (body['message'] is String
+                      ? body['message'] as String
+                      : null) ??
+                  'Permintaan gagal. Coba lagi.',
         statusCode: response.statusCode,
         fieldErrors: Map.unmodifiable(fieldErrors),
       );

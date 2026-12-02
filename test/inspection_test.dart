@@ -61,6 +61,15 @@ void main() {
     expect(ticket.riskLabel, 'Aman');
   });
 
+  test('accepts the full seven-indicator inspection score', () {
+    final ticket = TicketStatus.fromJson({
+      'hasil_inspeksi': {'total_skor_ya': '7'},
+    });
+
+    expect(ticket.riskScore, 7);
+    expect(ticket.hasInspectionResult, isTrue);
+  });
+
   test('report id is kept separate from the nested inspection schedule id', () {
     final task = VisitSchedule.fromJson({
       'id': 99,
@@ -71,15 +80,27 @@ void main() {
         'hasil_inspeksi': {'kategori_risiko': 'risiko_sedang'},
       },
     });
-    expect(task.id, 99);
-    expect(task.scheduleId, 7);
+    expect(task.id, '99');
+    expect(task.scheduleId, '7');
     expect(task.riskCategory, 'risiko_sedang');
-    expect(task.copyWith(status: 'selesai').scheduleId, 7);
+    expect(task.copyWith(status: 'selesai').scheduleId, '7');
     expect(task.copyWith(status: 'selesai').riskCategory, 'risiko_sedang');
     expect(
       VisitSchedule.fromJson({'id': 99, 'tipe': 'aduan'}).scheduleId,
       isNull,
     );
+  });
+
+  test('custom string report and schedule IDs are preserved', () {
+    final task = VisitSchedule.fromJson({
+      'id_laporan': 'laporan-abc-01',
+      'jadwal': {'id_jadwal': 'jadwal-xyz-02'},
+    });
+
+    expect(task.id, 'laporan-abc-01');
+    expect(task.scheduleId, 'jadwal-xyz-02');
+    expect(task.toJson()['id_laporan'], 'laporan-abc-01');
+    expect(task.toJson()['id_jadwal'], 'jadwal-xyz-02');
   });
 
   test('schedule parses coordinates, address, and reporter WhatsApp safely', () {

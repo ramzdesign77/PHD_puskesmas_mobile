@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -7,7 +9,9 @@ import '../constants/app_config.dart';
 import '../models/officer_dashboard_data.dart';
 import '../models/risk_score.dart';
 import '../models/visit_schedule.dart';
+import 'api_service.dart';
 import 'auth_token_storage.dart';
+import 'session_expiry_handler.dart';
 
 /// API petugas untuk dashboard, tugas warga, STBM desa, dan inspeksi IKL.
 class OfficerApiService {
@@ -23,10 +27,15 @@ class OfficerApiService {
     required String identifier,
     required String password,
   }) async {
-    final response = await _client.post(
-      _legacyEndpoint('petugas/login'),
-      headers: _jsonHeaders,
-      body: jsonEncode({'identifier': identifier.trim(), 'password': password}),
+    final response = await _request(
+      () => _client.post(
+        _legacyEndpoint('petugas/login'),
+        headers: _jsonHeaders,
+        body: jsonEncode({
+          'identifier': identifier.trim(),
+          'password': password,
+        }),
+      ),
     );
     return _decode(response);
   }
@@ -56,9 +65,7 @@ class OfficerApiService {
         headers: _authHeaders(token),
       ),
     );
-    return OfficerDashboardData.fromJson(
-      await _decode(response, token: token),
-    );
+    return OfficerDashboardData.fromJson(await _decode(response, token: token));
   }
 
   Future<List<VisitSchedule>> getTasks(
@@ -112,7 +119,7 @@ class OfficerApiService {
 
   Future<void> verifyReport({
     required String token,
-    required int reportId,
+    required String reportId,
     String note = '',
   }) async {
     final response = await _requestWithFallback(
@@ -135,8 +142,8 @@ class OfficerApiService {
 
   Future<Map<String, dynamic>> submitInspection({
     required String token,
-    required int scheduleId,
-    int? reportId,
+    required String scheduleId,
+    String? reportId,
     String? categoryIkl,
     required String waterSource,
     required int pollutantDistance,
@@ -155,9 +162,7 @@ class OfficerApiService {
       RiskScore.total(riskIndicators);
     }
     final isDynamic = categoryIkl != null;
-    final score = isDynamic
-        ? RiskScore.totalDynamic(riskIndicators)
-        : null;
+    final score = isDynamic ? RiskScore.totalDynamic(riskIndicators) : null;
     final riskCategory = isDynamic
         ? RiskScore.dynamicCategory(
             score!,
@@ -197,7 +202,9 @@ class OfficerApiService {
           for (var index = 0; index < 7; index++)
             {
               'nomor': index + 1,
-              'pertanyaan': indicatorQuestions != null && index < indicatorQuestions.length
+              'pertanyaan':
+                  indicatorQuestions != null &&
+                      index < indicatorQuestions.length
                   ? indicatorQuestions[index]
                   : RiskScore.questionsFor(categoryIkl)[index],
               'jawaban_ya': riskIndicators[index],
@@ -215,10 +222,12 @@ class OfficerApiService {
     };
     final http.Response response;
     if (photo == null) {
-      response = await _client.post(
-        _officerEndpoint('inspections'),
-        headers: _authHeaders(token),
-        body: jsonEncode(payload),
+      response = await _request(
+        () => _client.post(
+          _officerEndpoint('inspections'),
+          headers: _authHeaders(token),
+          body: jsonEncode(payload),
+        ),
       );
     } else {
       final request =
@@ -242,7 +251,7 @@ class OfficerApiService {
                 filename: photo.name,
               ),
             );
-      response = await http.Response.fromStream(await _client.send(request));
+      response = await _send(request);
     }
     final body = await _decode(response, token: token);
     final data = body['data'];
@@ -256,7 +265,7 @@ class OfficerApiService {
 
   Future<void> submitVisitResult({
     required String token,
-    required int scheduleId,
+    required String scheduleId,
     required String status,
     required String officerNote,
     XFile? photo,
@@ -276,19 +285,60 @@ class OfficerApiService {
       );
     }
 
-    final streamed = await _client.send(request);
-    await _decode(await http.Response.fromStream(streamed), token: token);
+    await _decode(await _send(request), token: token);
+  }
+
+  Future<http.Response> _send(http.BaseRequest request) async {
+    try {
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 20));
+      return await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const ApiOfficerException(
+        'Server terlalu lama merespons. Coba lagi.',
+      );
+    } on SocketException {
+      throw const ApiOfficerException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    } on http.ClientException {
+      throw const ApiOfficerException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    }
   }
 
   Future<http.Response> _requestWithFallback(
     Future<http.Response> Function() primary,
     Future<http.Response> Function() fallback,
   ) async {
-    final response = await primary();
+    final response = await _request(primary);
     if (response.statusCode != 404 && response.statusCode != 405) {
       return response;
     }
-    return fallback();
+    return _request(fallback);
+  }
+
+  Future<http.Response> _request(
+    Future<http.Response> Function() request,
+  ) async {
+    try {
+      return await request().timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const ApiOfficerException(
+        'Server terlalu lama merespons. Coba lagi.',
+      );
+    } on SocketException {
+      throw const ApiOfficerException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    } on http.ClientException {
+      throw const ApiOfficerException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    }
   }
 
   List<VisitSchedule> _extractSchedules(Map<String, dynamic> body) {
@@ -417,7 +467,8 @@ class OfficerApiService {
       if ((response.statusCode == 401 || response.statusCode == 419) &&
           token != null &&
           await _tokenStore.getToken() == token) {
-        await _tokenStore.deleteToken();
+        await ApiService.clearSavedSession(tokenStore: _tokenStore);
+        SessionExpiryHandler.redirectToLogin();
       }
       final errors = body['errors'];
       final firstError = errors is Map
@@ -430,7 +481,7 @@ class OfficerApiService {
       final message = body['message'];
       final serverMessage = firstError ?? (message is String ? message : null);
       throw ApiOfficerException(
-        _userFacingErrorMessage(serverMessage),
+        _userFacingErrorMessage(serverMessage, statusCode: response.statusCode),
         statusCode: response.statusCode,
       );
     }
@@ -438,7 +489,13 @@ class OfficerApiService {
     return body;
   }
 
-  String _userFacingErrorMessage(String? message) {
+  String _userFacingErrorMessage(String? message, {required int statusCode}) {
+    if (statusCode == 429) {
+      return 'Terlalu banyak percobaan, silakan tunggu 1 menit';
+    }
+    if (statusCode == 401 || statusCode == 419) {
+      return 'Sesi telah berakhir. Silakan masuk kembali.';
+    }
     if (message == null || message.trim().isEmpty) {
       return 'Permintaan gagal. Coba lagi.';
     }

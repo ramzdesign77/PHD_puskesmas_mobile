@@ -39,6 +39,7 @@ class UserModel {
     String? rw,
     String? username,
     String? avatarUrl,
+    String? accountId,
   }) => UserModel(
     token: token ?? this.token,
     roles: List.unmodifiable(roles ?? this.roles),
@@ -51,6 +52,7 @@ class UserModel {
     rw: rw ?? this.rw,
     username: username ?? this.username,
     avatarUrl: avatarUrl ?? this.avatarUrl,
+    accountId: accountId ?? this.accountId,
   );
 
   factory UserModel.fromJson(Map<String, dynamic> json) =>

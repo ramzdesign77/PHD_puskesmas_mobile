@@ -399,15 +399,26 @@ class CitizenReportCache {
         orderBy: 'accessed_at DESC',
         limit: limit,
       );
-      return rows
-          .map(
-            (row) => CachedReportAccess(
-              code: row['code']! as String,
-              accessedAt: DateTime.parse(row['accessed_at']! as String)
-                  .toLocal(),
-            ),
-          )
-          .toList(growable: false);
+      final accesses = <CachedReportAccess>[];
+      for (final row in rows) {
+        final code = row['code'];
+        final rawAccessedAt = row['accessed_at'];
+        final accessedAt = rawAccessedAt is String
+            ? DateTime.tryParse(rawAccessedAt)
+            : null;
+        if (code is! String || code.trim().isEmpty || accessedAt == null) {
+          await transaction.delete(
+            'citizen_report_access_history',
+            where: 'account_id = ? AND code = ?',
+            whereArgs: [accountId, code],
+          );
+          continue;
+        }
+        accesses.add(
+          CachedReportAccess(code: code, accessedAt: accessedAt.toLocal()),
+        );
+      }
+      return accesses;
     });
   }
 

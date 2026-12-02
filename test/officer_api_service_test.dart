@@ -45,7 +45,7 @@ void main() {
       expect(dashboard.summary.newReportsCount, 3);
       expect(dashboard.summary.todayInspectionsCount, 2);
       expect(dashboard.profile.name, 'Petugas Contoh');
-      expect(dashboard.schedules.single.id, 42);
+      expect(dashboard.schedules.single.id, '42');
       client.close();
     });
 
@@ -110,7 +110,7 @@ void main() {
           .fetchTasks(token: 'token');
 
       expect(tasks, hasLength(2));
-      expect(tasks.map((task) => task.id), containsAll([101, 102]));
+      expect(tasks.map((task) => task.id), containsAll(['101', '102']));
       expect(tasks.every((task) => task.scheduleId == null), isTrue);
       client.close();
     });
@@ -144,6 +144,28 @@ void main() {
       client.close();
     });
 
+    test('maps officer login rate limits to a friendly message', () async {
+      final client = MockClient(
+        (_) async =>
+            http.Response(jsonEncode({'message': 'Too many requests.'}), 429),
+      );
+
+      await expectLater(
+        OfficerApiService(client: client)
+            .loginOfficer(identifier: 'petugas', password: 'secret'),
+        throwsA(
+          isA<ApiOfficerException>()
+              .having((error) => error.statusCode, 'statusCode', 429)
+              .having(
+                (error) => error.message,
+                'message',
+                'Terlalu banyak percobaan, silakan tunggu 1 menit',
+              ),
+        ),
+      );
+      client.close();
+    });
+
     test(
       'submits the five IKL risk indicators to the inspections endpoint',
       () async {
@@ -152,7 +174,7 @@ void main() {
           expect(request.url.path, '/api/v1/officer/inspections');
           expect(request.headers['Authorization'], 'Bearer token');
           final body = jsonDecode(request.body) as Map<String, dynamic>;
-          expect(body['id_jadwal'], 8);
+          expect(body['id_jadwal'], '8');
           expect(body.containsKey('jadwal_id'), isFalse);
           expect(body['jenis_sarana_air'], 'sumur_terlindung');
           expect(body['jarak_sumber_pencemar'], 12);
@@ -176,7 +198,7 @@ void main() {
 
         await OfficerApiService(client: client).submitInspection(
           token: 'token',
-          scheduleId: 8,
+          scheduleId: '8',
           waterSource: 'sumur_terlindung',
           pollutantDistance: 12,
           inspectionDate: '2026-11-02',
@@ -204,7 +226,7 @@ void main() {
         await expectLater(
           OfficerApiService(client: client).submitInspection(
             token: 'token',
-            scheduleId: 8,
+            scheduleId: '8',
             waterSource: 'pdam',
             pollutantDistance: 12,
             inspectionDate: '2026-11-02',

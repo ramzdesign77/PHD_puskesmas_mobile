@@ -89,7 +89,10 @@ class AuthService {
     required String identifier,
     required String password,
   }) async {
-    final normalizedIdentifier = identifier.trim();
+    final trimmedIdentifier = identifier.trim();
+    final normalizedIdentifier = trimmedIdentifier.contains('@')
+        ? trimmedIdentifier.toLowerCase()
+        : trimmedIdentifier;
     final identifierField = normalizedIdentifier.contains('@')
         ? 'email'
         : 'username';
@@ -147,7 +150,7 @@ class AuthService {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AuthException(_errorMessage(body));
+      throw AuthException(_errorMessage(body, statusCode: response.statusCode));
     }
 
     final UserModel user;
@@ -206,15 +209,25 @@ class AuthService {
     return user;
   }
 
-  String _errorMessage(Map<String, dynamic> body) {
+  String _errorMessage(Map<String, dynamic> body, {required int statusCode}) {
+    if (statusCode == 429) {
+      return 'Terlalu banyak percobaan, silakan tunggu 1 menit';
+    }
     final data = body['data'];
     final nestedData = data is Map ? data : null;
     final errors = body['errors'] ?? nestedData?['errors'];
     if (errors is Map) {
       for (final entry in errors.entries) {
         final value = entry.value;
-        if (value is List && value.isNotEmpty && value.first is String) {
-          return value.first as String;
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+        if (value is Iterable) {
+          for (final message in value) {
+            if (message is String && message.trim().isNotEmpty) {
+              return message.trim();
+            }
+          }
         }
       }
     }

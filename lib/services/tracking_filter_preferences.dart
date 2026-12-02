@@ -45,18 +45,30 @@ class TrackingFilterPreferences {
 
   Future<String?> loadAccountId() async {
     final preferences = await _preferencesProvider();
-    return preferences.getString(accountIdKey);
+    try {
+      return preferences.getString(accountIdKey);
+    } on TypeError {
+      await preferences.remove(accountIdKey);
+      return null;
+    }
   }
 
   Future<TrackingFilterSettings?> load(String accountId) async {
     final preferences = await _preferencesProvider();
-    final stored = preferences.getString(_keyFor(accountId));
+    final key = _keyFor(accountId);
+    final String? stored;
+    try {
+      stored = preferences.getString(key);
+    } on TypeError {
+      await preferences.remove(key);
+      return null;
+    }
     if (stored == null) return null;
 
     try {
       final decoded = jsonDecode(stored);
       if (decoded is! Map) {
-        await preferences.remove(_keyFor(accountId));
+        await preferences.remove(key);
         return null;
       }
       final dateFilter = decoded['date_filter'];
@@ -82,11 +94,14 @@ class TrackingFilterPreferences {
         dateFilter: resolvedDateFilter == 'custom' && !validCustomRange
             ? 'all'
             : resolvedDateFilter,
-        startDate: validCustomRange ? startDate as String : null,
-        endDate: validCustomRange ? endDate as String : null,
+        startDate: validCustomRange && startDate is String ? startDate : null,
+        endDate: validCustomRange && endDate is String ? endDate : null,
       );
     } on FormatException {
-      await preferences.remove(_keyFor(accountId));
+      await preferences.remove(key);
+      return null;
+    } on TypeError {
+      await preferences.remove(key);
       return null;
     }
   }

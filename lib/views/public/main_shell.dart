@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/profile_service.dart';
 import '../../widgets/fluid_bottom_nav.dart';
 import '../../widgets/ocean_widgets.dart';
 import '../profile/profile_view.dart';
@@ -11,10 +12,16 @@ import 'report_view.dart';
 import 'tracking_view.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, required this.apiService, this.authService});
+  const MainShell({
+    super.key,
+    required this.apiService,
+    this.authService,
+    this.profileService,
+  });
 
   final ApiService apiService;
   final AuthService? authService;
+  final ProfileService? profileService;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -140,6 +147,7 @@ class _MainShellState extends State<MainShell> {
             _session = widget.apiService.loadSavedSession();
           });
         },
+        profileService: widget.profileService,
       ),
     ];
 
@@ -193,6 +201,7 @@ class _ProfileTab extends StatelessWidget {
     required this.isLoggingOut,
     required this.onBack,
     required this.onProfileChanged,
+    this.profileService,
   });
 
   final bool isActive;
@@ -201,6 +210,7 @@ class _ProfileTab extends StatelessWidget {
   final bool isLoggingOut;
   final VoidCallback onBack;
   final VoidCallback onProfileChanged;
+  final ProfileService? profileService;
 
   @override
   Widget build(BuildContext context) {
@@ -228,6 +238,7 @@ class _ProfileTab extends StatelessWidget {
           onLogout: onLogout,
           isLoggingOut: isLoggingOut,
           onProfileChanged: (_) => onProfileChanged(),
+          profileService: profileService,
         );
       },
     );

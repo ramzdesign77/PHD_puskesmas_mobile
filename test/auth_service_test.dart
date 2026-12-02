@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:klinik_sanitasi_mobile/models/user_model.dart';
 import 'package:klinik_sanitasi_mobile/services/auth_service.dart';
 import 'package:klinik_sanitasi_mobile/services/auth_token_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,7 +38,7 @@ void main() {
     final authService = AuthService(client: client, tokenStore: tokenStore);
 
     final user = await authService.login(
-      identifier: ' warga@example.com ',
+      identifier: ' WARGA@EXAMPLE.COM ',
       password: 'secret',
     );
     final preferences = await SharedPreferences.getInstance();
@@ -274,6 +275,37 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('shows a friendly message when login is rate limited', () async {
+    final authService = AuthService(
+      tokenStore: MemoryAuthTokenStore(),
+      client: MockClient(
+        (_) async =>
+            http.Response(jsonEncode({'message': 'Too many requests.'}), 429),
+      ),
+    );
+
+    await expectLater(
+      authService.login(identifier: 'warga', password: 'secret'),
+      throwsA(
+        isA<AuthException>().having(
+          (error) => error.message,
+          'message',
+          'Terlalu banyak percobaan, silakan tunggu 1 menit',
+        ),
+      ),
+    );
+  });
+
+  test('copyWith preserves the custom account identifier', () {
+    final user = UserModel(
+      token: 'token',
+      roles: const ['warga'],
+      accountId: 'USR-82ab7',
+    );
+
+    expect(user.copyWith(name: 'Warga Baru').accountId, 'USR-82ab7');
   });
 
   test('logout clears saved authentication values only', () async {

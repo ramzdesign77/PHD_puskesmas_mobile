@@ -17,7 +17,6 @@ class EducationArticle {
   final String? image;
   final Uri? apiBaseUri;
 
-  // Memanggil getter imageUrl yang diolah secara bersih
   String? get imageUrl => _resolveImageUrl(image, apiBaseUri);
 
   EducationArticle copyWith({
@@ -65,29 +64,34 @@ class EducationArticle {
     );
   }
 
-  // Mengolah URL gambar agar selalu aman dari CORS
   static String? _resolveImageUrl(String? rawImage, Uri? apiBaseUri) {
     if (rawImage == null || rawImage.trim().isEmpty) return null;
 
     final value = rawImage.trim();
-
-    // 1. Jika dari API berupa URL lengkap (http://localhost:8000/storage/educations/foto.jpg)
-    if (value.startsWith('http://') || value.startsWith('https://')) {
-      // Ubah '/storage/' menjadi '/api/get-image/' agar lolos aturan CORS
-      if (value.contains('/storage/')) {
-        return value.replaceFirst('/storage/', '/api/get-image/');
+    final parsed = Uri.tryParse(value);
+    if (parsed != null &&
+        (parsed.scheme == 'http' || parsed.scheme == 'https')) {
+      if (apiBaseUri != null && _isLoopback(parsed.host)) {
+        return apiBaseUri
+            .replace(
+              path: parsed.path,
+              query: parsed.hasQuery ? parsed.query : null,
+              fragment: parsed.hasFragment ? parsed.fragment : null,
+            )
+            .toString();
       }
-      return value;
+      return parsed.toString();
     }
 
-    // 2. Jika berupa path relatif (educations/foto.jpg), gabungkan dengan base URL API
-    if (apiBaseUri != null) {
-      final filename = value.contains('/') ? value.split('/').last : value;
-      return apiBaseUri.resolve('/api/get-image/$filename').toString();
-    }
-
-    return null;
+    if (apiBaseUri == null) return null;
+    final path = value.startsWith('/')
+        ? value
+        : '/storage/${value.startsWith('storage/') ? value.substring(8) : value}';
+    return apiBaseUri.replace(path: path).toString();
   }
+
+  static bool _isLoopback(String host) =>
+      host.toLowerCase() == 'localhost' || host == '127.0.0.1' || host == '::1';
 
   static String _stringValue(Object? value) => value?.toString() ?? '';
 

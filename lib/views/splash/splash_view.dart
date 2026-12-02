@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/officer_api_service.dart';
+import '../../services/profile_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ocean_widgets.dart';
 import '../auth/auth_components.dart';
@@ -12,10 +13,16 @@ import '../officer/officer_dashboard_view.dart';
 import '../public/main_shell.dart';
 
 class SplashView extends StatefulWidget {
-  const SplashView({super.key, this.apiService, this.authService});
+  const SplashView({
+    super.key,
+    this.apiService,
+    this.authService,
+    this.profileService,
+  });
 
   final ApiService? apiService;
   final AuthService? authService;
+  final ProfileService? profileService;
 
   @override
   State<SplashView> createState() => _SplashViewState();
@@ -55,7 +62,11 @@ class _SplashViewState extends State<SplashView> {
                   : session.userName,
               apiService: OfficerApiService(),
             )
-          : MainShell(apiService: _apiService, authService: _authService);
+          : MainShell(
+              apiService: _apiService,
+              authService: _authService,
+              profileService: widget.profileService,
+            );
       Navigator.of(
         context,
       ).pushReplacement(MaterialPageRoute<void>(builder: (_) => destination));

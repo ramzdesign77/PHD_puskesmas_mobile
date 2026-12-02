@@ -83,7 +83,7 @@ void main() {
     final client = MockClient((_) async => http.Response('{}', 200));
     addTearDown(client.close);
     const schedule = VisitSchedule(
-      id: 8,
+      id: '8',
       reporterName: 'Warga Contoh',
       address: '',
       village: 'Sumbersari',
